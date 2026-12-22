@@ -1,0 +1,103 @@
+name: horizon equal to the force-path lag, rule and sweep (N6)
+
+# Development segments only (the fixed-5); no held-out day is downloaded. Manual start:
+#   gh workflow run n6.yml
+# Files: rerun/n6_horizon_choice.m, rerun/n6_report.m. 25 jobs (5 loads x 5 segments), then the report job.
+# Load 2 (0.5 kg, 1.0 m) is the control: 0.0406 m at 0 and 0.0228 m at 290 ms.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  wind:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: segments exported by an earlier run
+        id: seg
+        uses: actions/cache@v4
+        with:
+          path: |
+            wind_real_t150_i0000.mat
+            wind_real_t150_i0251.mat
+            wind_real_t150_i0453.mat
+            wind_real_t150_i0705.mat
+            wind_real_t150_i0900.mat
+          key: fixed5-${{ hashFiles('rerun/m5_dev_urls.txt', 'python/**/*.py') }}
+      - uses: actions/setup-python@v5
+        if: steps.seg.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.13"
+      - name: python packages
+        if: steps.seg.outputs.cache-hit != 'true'
+        run: |
+          python -m pip install numpy scipy
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: export the development segments from NREL M5
+        if: steps.seg.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p m5/dev
+          tr -d '\r' < rerun/m5_dev_urls.txt | xargs -P 8 -n 1 sh -c 'curl -fsS --retry 5 --retry-delay 10 --max-time 900 -o "m5/dev/$(basename "$0")" "$0"'
+          [ "$(ls m5/dev/*.mat | wc -l)" -eq 260 ]
+          python python/export_wind_sim.py --real-dir m5/dev --real-split dev --real-max 10000 --ckpt w4_frozen_20hz_t150_train2345_s0 --out wind_real_t150.mat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wind-fixed5
+          path: |
+            wind_real_t150_i0000.mat
+            wind_real_t150_i0251.mat
+            wind_real_t150_i0453.mat
+            wind_real_t150_i0705.mat
+            wind_real_t150_i0900.mat
+
+  run:
+    needs: wind
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        cfg: [1, 2, 3, 4, 5]
+        seg: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2022b
+          products: Simulink
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: wind-fixed5
+      - uses: matlab-actions/run-command@v2
+        with:
+          command: setup_path; addpath('rerun'); n6_horizon_choice(${{ matrix.cfg }}, ${{ matrix.seg }})
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n6-${{ matrix.cfg }}-${{ matrix.seg }}
+          path: results/n6/
+
+  report:
+    needs: run
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2022b
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: n6-*
+          path: results/n6
+          merge-multiple: true
+      - uses: matlab-actions/run-command@v2
+        with:
+          command: setup_path; addpath('rerun'); n6_report
