@@ -1,0 +1,9 @@
+*.mat
+!field_grid_K050.mat
+results/
+m5/
+logs/
+__pycache__/
+*.pyc
+*.slxc
+slprj/
