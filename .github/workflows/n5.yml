@@ -18,14 +18,28 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: segments exported by an earlier run
+        id: seg
+        uses: actions/cache@v4
+        with:
+          path: |
+            wind_real_t150_i0000.mat
+            wind_real_t150_i0251.mat
+            wind_real_t150_i0453.mat
+            wind_real_t150_i0705.mat
+            wind_real_t150_i0900.mat
+          key: fixed5-${{ hashFiles('rerun/m5_dev_urls.txt', 'python/**/*.py') }}
       - uses: actions/setup-python@v5
+        if: steps.seg.outputs.cache-hit != 'true'
         with:
           python-version: "3.13"
       - name: python packages
+        if: steps.seg.outputs.cache-hit != 'true'
         run: |
           python -m pip install numpy scipy
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: export the development segments from NREL M5
+        if: steps.seg.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           mkdir -p m5/dev

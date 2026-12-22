@@ -28,7 +28,11 @@ for k = find(~done)
     else, V(k) = m.mean;
     end
     done(k) = true;
+    if isfield(m, 'crash_msg') && ~isempty(m.crash_msg), fprintf('    crash: %s\n', m.crash_msg(1:min(end, 500))); end
     save(fn, 'tau', 'V', 'F', 'done', 'mp', 'seg', 'f');
     fprintf('N5 mp %.2f %s tau %3.0f ms  %.5f %s (%.0f s)\n', mp, f(end-8:end-4), 1000 * tau(k), V(k), F{k}, toc(tc));
+    if mp == 0.5 && k == 1                                  % control: every segment flies without prediction
+        assert(isfinite(V(k)), 'n5_horizon_mass: the control does not run (%s) - stopped.', F{k});
+    end
 end
 end
