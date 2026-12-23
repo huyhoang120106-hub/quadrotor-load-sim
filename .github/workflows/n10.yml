@@ -1,0 +1,84 @@
+name: imperfect accelerometer and wind sensor (N10)
+
+# Development segments only (rerun/s40.txt, rerun/s40hover.txt); no held-out day is used. Manual start:
+#   gh workflow run n10.yml
+# File: rerun/n10_sensor.m. 26 shards of the 51 segments; the values are printed in the logs and kept as artifacts.
+
+on:
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: JSON list of shards (of 26)
+        default: '[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26]'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  wind:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: segments exported by an earlier run
+        id: seg
+        uses: actions/cache@v4
+        with:
+          path: seg
+          key: s40-${{ hashFiles('rerun/s40.txt', 'rerun/s40hover.txt', 'rerun/m5_*.txt', 'python/**/*.py') }}
+      - uses: actions/setup-python@v5
+        if: steps.seg.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.13"
+      - name: python packages
+        if: steps.seg.outputs.cache-hit != 'true'
+        run: |
+          python -m pip install numpy scipy
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: export the segments from NREL M5
+        if: steps.seg.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p m5/dev m5/explore seg
+          tr -d '\r' < rerun/m5_dev_urls.txt | xargs -P 8 -n 1 sh -c 'curl -fsS --retry 5 --retry-delay 10 --max-time 900 -o "m5/dev/$(basename "$0")" "$0"'
+          [ "$(ls m5/dev/*.mat | wc -l)" -eq 260 ]
+          tr -d '\r' < rerun/m5_explore_files.txt | while read -r f; do [ -z "$f" ] || ln "m5/dev/$f" "m5/explore/$f"; done
+          python python/export_wind_sim.py --real-dir m5/dev     --real-split dev --real-max 10000 --ckpt w4_frozen_20hz_t150_train2345_s0 --out wind_real_t150.mat > /dev/null &
+          a=$!
+          python python/export_wind_sim.py --real-dir m5/explore --real-split dev --real-max 10000 --ckpt w4_frozen_20hz_t150_train2345_s0 --out wind_expl_t150.mat > /dev/null
+          wait $a
+          cat rerun/s40.txt rerun/s40hover.txt | sort -u | while read -r f; do cp "$f" seg/; done
+          [ "$(ls seg/*.mat | wc -l)" -eq 51 ]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wind-s40
+          path: seg/
+
+  run:
+    needs: wind
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2022b
+          products: Simulink
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: wind-s40
+      - uses: matlab-actions/run-command@v2
+        with:
+          command: setup_path; addpath('rerun'); n10_sensor(${{ matrix.shard }}, 26)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n10-${{ matrix.shard }}
+          path: results/n10/
+
