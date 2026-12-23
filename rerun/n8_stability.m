@@ -1,7 +1,7 @@
 function n8_stability(job)
 %N8_STABILITY  Decay rate of a small disturbance in the full Simulink model, no noise, constant wind.
 %
-%   n8_stability(5)               % job 1..27, see job_table
+%   n8_stability(5)               % job 1..37, see job_table
 %
 %  Every case is flown twice from the same initial state, without and with a wind pulse (1 m/s in x and y, 5 to 6 s, on
 %  the vehicle, the payload and the sensor). d(t) = difference of the two positions; its RMS over windows of WIN seconds
@@ -40,6 +40,10 @@ for k = 1:n
             r.pre = max(d(t < 4.9));
             [r.lambda, r.half, r.tw, r.rms] = decay(t, d, c.win);
         end
+    end
+    if isempty(t) && ~rest                               % stopped with the pulse: does it fly without?
+        [ta, ~, ~, f1, r.err] = fly(c, 0);
+        if isempty(ta), r.flag = [r.flag ' | without pulse: ' f1]; else, r.flag = [r.flag ' | without pulse: flies']; end
     end
     res(k) = r;  done(k) = true;
     save(fn, 'J', 'res', 'done', 'job');
@@ -96,8 +100,22 @@ elseif job <= 27                                         % the other trajectorie
     for U = [0 5]
         for i = 1:3, add(T{job - 24, 1}, 0.5, 1.0, U, ABC{i}, T{job - 24, 2} * (i > 1), 0, 500, 24); end
     end
+elseif job <= 30                                         % circle: where the extra delay stops the flight, one controller each
+    i = job - 27;
+    for d = [48 56 64 72], add('Test 4', 0.5, 1.0, 0, ABC{i}, 290 * (i > 1), d, 200, 8); end
+    add('Test 4', 0.5, 1.0, 5, ABC{i}, 290 * (i > 1), 64, 200, 8);
+    for d = [48 56 64], add('Test 4', 0.5, 1.0, 8, ABC{i}, 290 * (i > 1), d, 200, 8); end
+elseif job <= 34                                         % hover, no wind, horizon 0: extra delay in steps of 1 ms
+    T = {0.5, 1.0, 42:48, 'PAW'; 0.65, 0.5, 26:32, 'PAW'; 0.5, 0.5, 31:37, 'PAW'; 0.5, 1.0, 42:48, 'W'};
+    for d = T{job - 30, 3}, add('Hover', T{job - 30, 1}, T{job - 30, 2}, 0, T{job - 30, 4}, 0, d, 200, 10); end
+elseif job <= 37                                         % internal model with the pendulum frequency, heavier loads
+    T = [0.65 0.5; 0.5 0.5; 0.65 1.0];  m = T(job - 34, 1);  L = T(job - 34, 2);
+    for U = [0 5]
+        add('Multisine', m, L, U, 'W', 0, 0, 500, 24);    add('Multisine', m, L, U, 'PAW', 170, 0, 500, 24);
+        add('Square', m, L, U, 'W', 0, 0, 500, 24);       add('Square', m, L, U, 'PAW', 120, 0, 500, 24);
+    end
 else
-    error('n8: job 1..27.');
+    error('n8: job 1..37.');
 end
 end
 

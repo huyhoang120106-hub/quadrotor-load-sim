@@ -2,7 +2,7 @@ name: decay rate of a small disturbance (N8)
 
 # No wind data needed: constant wind, no noise. Manual start:
 #   gh workflow run n8.yml
-# File: rerun/n8_stability.m, 27 jobs; the values are printed in the logs and kept as artifacts.
+# File: rerun/n8_stability.m, jobs 1 to 27, additions 28 to 37; the values are printed in the logs and kept as artifacts.
 
 on:
   workflow_dispatch:
