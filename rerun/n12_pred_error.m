@@ -4,6 +4,7 @@ function n12_pred_error(shard, nsh, only)
 %   n12_pred_error(3, 14)        % shard 3 of 14 of the 40 segments of s40.txt: W, PA, PAW, with sensor noise
 %   n12_pred_error(3, 14, 1)     % the first flight only (test)
 %   n12_pred_error(99, 14)       % controls: constant wind without noise (PA, PAW) and with noise (PA)
+%   n12_pred_error(98, 14)       % test of the check itself: it must see a horizon that is wrong by 1 ms
 %
 %  Controllers: W = measured wind on the vehicle, no prediction; PA = W + payload prediction 290 ms ahead; PAW = PA with
 %  1 + 0.5 on the wind feed-forward. Quantities [N]: see n12_terms.m. Two checks stop the job: the estimate rebuilt from the
@@ -13,6 +14,8 @@ TAU = 0.29;
 if shard == 99
     J = {'const 0', 'PA', false; 'const 0', 'PAW', false; 'const 5', 'PA', false; 'const 5', 'PAW', false
          'const 8', 'PA', false; 'const 8', 'PAW', false; 'const 0', 'PA', true; 'const 8', 'PA', true};
+elseif shard == 98
+    J = {'const 5', 'PA', false; 'const 5', 'W', false; 'wind_expl_t150_i0054.mat', 'PA', true};
 else
     s = strsplit(strtrim(strrep(fileread(fullfile(repo_root(), 'rerun', 's40.txt')), sprintf('\r'), '')), sprintf('\n'))';
     assert(numel(s) == 40, 'n12: segment list.');
@@ -29,7 +32,7 @@ if exist(fn, 'file') == 2, Z = load(fn); res = Z.res; end
 for k = 1:n
     if ~isempty(res{k}), continue; end
     tc = tic;
-    r = fly(J{k, :}, TAU);
+    r = fly(J{k, :}, TAU, shard == 98);
     res{k} = r;
     save(fn, 'J', 'res', 'shard', 'nsh');
     nm = J{k, 1};  if strncmp(nm, 'wind_', 5), nm = nm(6:end-4); end
@@ -39,7 +42,7 @@ for k = 1:n
 end
 end
 
-function r = fly(wind, ctrl, noise, tau)
+function r = fly(wind, ctrl, noise, tau, shard98)
 r = struct('err', NaN, 'a0', NaN, 'a1', NaN, 'a0max', NaN, 'a1max', NaN, 'e0', NaN, 'e1', NaN, 'eL', NaN, 'F', NaN, ...
     'share', [NaN NaN], 'chk', NaN, 'flag', '');
 f = wind;
@@ -73,6 +76,14 @@ z.v = z.v + v * l(:, 4:6)';
 k = z.t >= 150 & z.t < 160;
 c = z.v(k, :) * Q' - resample_log(g.dmf_pred_log, z.t(k) + 1e-7, 'previous');
 r.chk = max(abs(c(:)));
+if shard98
+    pr = resample_log(g.dmf_pred_log, z.t(k) + 1e-7, 'previous');
+    w1 = z.v(k, :) * (B * expm(A * (tau + 1e-3)))' - pr;  w2 = z.v(k, :) * B' - pr;
+    fprintf(['N12 check | %s %s | samples %d of %d | t %.4f..%.4f | pred rms %.6f | diff max %.17g, exactly zero %.4f | ' ...
+        'horizon + 1 ms: max %.3e | no rotation: max %.3e | expm - [cos sin] %.17g %.17g | class %s %s\n'], wind, ctrl, ...
+        sum(k), numel(k), z.t(find(k, 1)), z.t(find(k, 1, 'last')), sqrt(mean(pr(:).^2)), r.chk, mean(c(:) == 0), ...
+        max(abs(w1(:))), max(abs(w2(:))), Q(1, 2) - cos(sig * tau), Q(1, 3) - sin(sig * tau), class(z.v), class(pr));
+end
 assert(r.chk < 1e-6, 'n12: rebuilt estimate differs from the log by %.3e N.', r.chk);
 xh = at(z, 'linear');
 D = at(g.dmf_true_log, 'linear') + at(g.dlf_true_log, 'linear') - at(g.dlf_hat_log, 'previous');
