@@ -3,6 +3,7 @@ function n10_sensor(shard, nsh, only)
 %
 %   n10_sensor(3, 26)            % shard 3 of 26 of the 51 segments in s40.txt and s40hover.txt
 %   n10_sensor(3, 26, 2)         % the first 2 cases of every segment only (test)
+%   n10_sensor(99, 26)           % the 11 flights of the full run that did not finish, with the message of the solver
 %
 %  Circle on the segments of rerun/s40.txt, hover on those of rerun/s40hover.txt (one development segment per day).
 %  Columns: PA = measured wind on the vehicle + payload prediction; PAW = PA with 1 + 0.5 on the wind feed-forward;
@@ -29,6 +30,12 @@ for i = 1:numel(mine)
     end
     if nargin > 2, K = K(1:min(only, size(K, 1)), :); end
     J = [J; K]; %#ok<AGROW>
+end
+if shard == 99
+    a = 'wind_expl_t150_i0290.mat';  b = 'wind_real_t150_i0192.mat';
+    J = {a, 'Test 4', 'PAW', 'nominal'; a, 'Test 4', 'PAW', 'lat 100'; a, 'Test 4', 'PAW', 'lat var'; a, 'Test 4', 'PAW', 'spike 5'
+         a, 'Test 4', 'PAW', 'spike 10'; a, 'Test 4', 'PA', 'lat var'; a, 'Hover', 'PAW', 'lat var'; b, 'Test 4', 'PA', 'spike 10'
+         b, 'Test 4', 'PAW', 'spike 10'; b, 'Hover', 'PA', 'spike 10'; b, 'Hover', 'PAW', 'spike 10'};
 end
 out = fullfile(repo_root(), 'results', 'n10');
 if ~exist(out, 'dir'), mkdir(out); end
@@ -71,6 +78,11 @@ end
     im{:}, 'TauPred', tau, 'TauPrev', 0, x{:});
 try, Simulink.sdi.clear; catch, end
 m = M.g_psens;  v = NaN;  flag = '';  clamp = NaN;
+if isfield(m, 'crashed') && m.crashed
+    fprintf('N10 stop | %s | %s | %s | %s | %s\n', file(6:end-4), cond, col, sens, m.crash_msg);
+elseif isfield(m, 'p2') && m.p2.phys_div
+    fprintf('N10 stop | %s | %s | %s | %s | physical limit: %s\n', file(6:end-4), cond, col, sens, jsonencode(m.p2));
+end
 if isfield(m, 'crashed') && m.crashed,          flag = 'crash';
 elseif isfield(m, 'diverged') && m.diverged,    flag = 'diverged';
 elseif isfield(m, 'p2') && m.p2.phys_div,       flag = 'phys_div';
