@@ -9,6 +9,7 @@ gamma_d = zeros(3,1); nu_d = zeros(3,1); acc_d = zeros(3,1);
 %   2  figure-8 (Gerono)   x = A sin(w t), y = (A/2) sin(2 w t)
 %   3  square, min-jerk edges, side D, edge time T, dwell T_h at each corner
 %   4  multi-sine, four fixed frequencies, fixed phases, one amplitude scale
+%   5  point to point, irregular min-jerk legs and pauses, fixed table
 %
 % traj_par is a FIXED-SIZE 4x1 vector (codegen requires fixed size), read
 % differently by each type - see the case bodies. Types that need nothing
@@ -126,6 +127,17 @@ case 4
     nu_d    = [vx; vy; 0];
     acc_d   = [axp; ayp; 0];
 
+case 5
+    % Point to point: straight min-jerk legs between waypoints at irregular
+    % distances and directions, with irregular pauses; nothing repeats within
+    % 200 s. Peak speed <= 1.26 m/s and peak acceleration <= 1.98 m/s^2, the
+    % values of the circle of Test 4. The table is literal, as in case 4.
+    [p, v, ~]  = point_to_point(t);
+    [~, ~, ap] = point_to_point(tp);
+    gamma_d = [p(1); p(2); z0];
+    nu_d    = [v(1); v(2); 0];
+    acc_d   = [ap(1); ap(2); 0];
+
 otherwise
     % An unrecognised traj_type is a configuration error, not hover: falling
     % through to hover would make a typo in traj_type invisible - the vehicle
@@ -197,4 +209,74 @@ for k = 1:4
     v = v + c*ampw(k)*wk(k)*cos(ph);
     a = a - c*ampw(k)*wk(k)^2*sin(ph);
 end
+end
+
+
+%% =====================================================================
+function [p, v, a] = point_to_point(t)
+%POINT_TO_POINT  Rows of LEG: start time [s], duration [s], from x y, to x y [m].
+LEG = [ ...
+          2.00  2.39   0.00   0.00   0.81  -1.38
+          6.14  1.48   0.81  -1.38   1.55  -1.42
+         10.43  3.45   1.55  -1.42   1.15   0.86
+         15.24  1.65   1.15   0.86   0.90  -0.03
+         19.39  1.38   0.90  -0.03   0.74  -0.66
+         20.99  2.01   0.74  -0.66   1.47   0.47
+         24.52  2.94   1.47   0.47  -0.25   1.43
+         30.32  4.07  -0.25   1.43   1.24  -0.86
+         35.15  2.00   1.24  -0.86  -0.10  -0.82
+         40.04  1.53  -0.10  -0.82  -0.28  -1.60
+         44.18  2.39  -0.28  -1.60  -1.75  -0.96
+         46.71  1.61  -1.75  -0.96  -1.09  -1.55
+         51.10  1.94  -1.09  -1.55  -0.89  -0.28
+         56.03  1.91  -0.89  -0.28  -0.61  -1.49
+         59.55  3.25  -0.61  -1.49   1.55  -1.78
+         62.87  3.60   1.55  -1.78  -0.45  -0.43
+         68.42  3.39  -0.45  -0.43   1.77  -0.92
+         73.85  2.11   1.77  -0.92   1.26   0.40
+         78.22  1.74   1.26   0.40   0.64   1.23
+         80.66  1.91   0.64   1.23   1.82   0.82
+         82.57  1.48   1.82   0.82   1.12   1.07
+         86.90  1.71   1.12   1.07   1.92   0.48
+         91.27  2.59   1.92   0.48   0.43   1.37
+         94.50  1.49   0.43   1.37  -0.29   1.13
+         97.26  3.03  -0.29   1.13  -0.36  -0.90
+        100.36  2.25  -0.36  -0.90  -1.05   0.44
+        103.63  3.09  -1.05   0.44   0.53  -0.90
+        108.76  2.32   0.53  -0.90   1.19   0.51
+        112.78  3.61   1.19   0.51   0.93  -1.90
+        116.60  1.81   0.93  -1.90   1.52  -0.95
+        121.26  2.92   1.52  -0.95  -0.05   0.22
+        125.82  2.88  -0.05   0.22  -1.63   1.33
+        129.50  1.68  -1.63   1.33  -0.74   1.70
+        132.53  1.82  -0.74   1.70  -1.84   1.42
+        134.70  3.69  -1.84   1.42   0.63   1.24
+        140.54  3.49   0.63   1.24  -1.71   1.14
+        144.15  3.64  -1.71   1.14  -1.57  -1.30
+        148.81  2.60  -1.57  -1.30  -0.81   0.27
+        153.72  2.17  -0.81   0.27  -0.39   1.66
+        156.33  1.72  -0.39   1.66  -0.88   0.78
+        160.33  1.74  -0.88   0.78  -0.36  -0.11
+        162.20  1.51  -0.36  -0.11  -0.06  -0.83
+        164.64  1.99  -0.06  -0.83  -0.23   0.49
+        168.70  1.50  -0.23   0.49   0.46   0.83
+        170.98  1.41   0.46   0.83   0.68   0.19
+        173.89  3.75   0.68   0.19  -1.05  -1.64
+        179.51  4.47  -1.05  -1.64   1.94  -1.42
+        185.54  1.36   1.94  -1.42   1.62  -0.88
+        186.92  1.48   1.62  -0.88   0.90  -0.69
+        189.98  1.69   0.90  -0.69   0.40   0.14
+        194.59  1.63   0.40   0.14   1.17   0.62
+        197.69  2.20   1.17   0.62   0.49   1.93];
+r = 1;
+for k = 1:52
+    if t >= LEG(k,1), r = k; end
+end
+T  = LEG(r,2);
+s  = min(max((t - LEG(r,1))/T, 0), 1);
+d  = [LEG(r,5) - LEG(r,3); LEG(r,6) - LEG(r,4)];
+s2 = s*s; s3 = s2*s; s4 = s3*s; s5 = s4*s;
+p  = [LEG(r,3); LEG(r,4)] + d*(10*s3 - 15*s4 + 6*s5);
+v  = d*(30*s2 - 60*s3 + 30*s4)/T;
+a  = d*(60*s - 180*s2 + 120*s3)/T^2;
 end

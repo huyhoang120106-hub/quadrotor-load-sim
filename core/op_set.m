@@ -142,6 +142,11 @@ switch lower(regexprep(name, '[\s/]', ''))
     case {'circle2.0'}
         R = 0.8;  V = 1.60;  tp = 0.22;  wt = 2.0;
 
+    % ---- a reference without any period (rerun/n15_horizon.m) ----
+    case {'pointtopoint'}
+        R = 0.8;  V = 1.26;  tp = 0.0;  wt = 1.575;   % w_traj unused by traj_type=5
+        tt = 5;
+
     otherwise
         error('op_set:name', '%s', sprintf( ...
             ['op_set: unknown condition ''%s''.\n' ...
@@ -235,6 +240,7 @@ switch lower(regexprep(name, '[\s/]', ''))
     case {'multisine'},                           s = 'Multisine';
     case {'circle1.0'},                           s = 'Circle 1.0';
     case {'circle2.0'},                           s = 'Circle 2.0';
+    case {'pointtopoint'},                        s = 'Point to point';
     otherwise,                                    s = 'Test 34';
 end
 end
