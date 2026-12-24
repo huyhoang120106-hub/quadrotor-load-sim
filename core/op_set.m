@@ -136,6 +136,12 @@ switch lower(regexprep(name, '[\s/]', ''))
         R = 0.8;  V = 1.26;  tp = 0.22;  wt = 1.575;   % w_traj unused by traj_type=4
         tt = 4; tpar = [0.265218; 0; 0; 0];
 
+    % ---- the circle of Test 4 at two other speeds (rerun/n14_pair.m) ----
+    case {'circle1.0'}
+        R = 0.8;  V = 0.80;  tp = 0.22;  wt = 1.0;
+    case {'circle2.0'}
+        R = 0.8;  V = 1.60;  tp = 0.22;  wt = 2.0;
+
     otherwise
         error('op_set:name', '%s', sprintf( ...
             ['op_set: unknown condition ''%s''.\n' ...
@@ -227,6 +233,8 @@ switch lower(regexprep(name, '[\s/]', ''))
     case {'fig8off-res','fig8offres','fig8offresonant'}, s = 'Fig8 off-res';
     case {'square'},                              s = 'Square';
     case {'multisine'},                           s = 'Multisine';
+    case {'circle1.0'},                           s = 'Circle 1.0';
+    case {'circle2.0'},                           s = 'Circle 2.0';
     otherwise,                                    s = 'Test 34';
 end
 end

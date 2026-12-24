@@ -110,6 +110,10 @@ elseif near(C.R_traj, 0.8) && near(C.w_traj, 1.575) && hastt && near(C.traj_type
     C.name = 'Square';
 elseif near(C.R_traj, 0.8) && near(C.w_traj, 1.575) && hastt && near(C.traj_type, 4)
     C.name = 'Multisine';
+elseif near(C.R_traj, 0.8) && near(C.w_traj, 1.0) && hastt && near(C.traj_type, 1)
+    C.name = 'Circle 1.0';
+elseif near(C.R_traj, 0.8) && near(C.w_traj, 2.0) && hastt && near(C.traj_type, 1)
+    C.name = 'Circle 2.0';
 elseif near(C.R_traj, 0.8) && near(C.w_traj, 0.625)
     C.name = 'Test 2';
 elseif near(C.R_traj, 0.8) && near(C.w_traj, 1.575)
