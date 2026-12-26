@@ -10,11 +10,11 @@ function n18_forty(grp, shard, nsh, only)
 %  lag per axis; the flights that need the block come last, for all segments, so that the others run on the unchanged model.
 %  Payload horizons: rule, rule + 30, middle of rule and balance, balance, and the same distance above the balance.
 %  Writes results/n18/n18_g<grp>_<shard>.mat after every flight and resumes from it.
-C = [ 0.25 1.0 446 527 133            % payload [kg], cable [m], rule, balance, reference only [ms]
-      0.50 1.0 264 316 158
-      0.65 1.0 222 258 172
-      0.50 0.5 295 360 151
-      0.50 1.5 233 273 168 ];
+C = [ 0.25 1.0 446 527 133 480        % payload [kg], cable [m], rule, balance, reference only, swept without drag [ms]
+      0.50 1.0 264 316 158 290
+      0.65 1.0 222 258 172 240
+      0.50 0.5 295 360 151 330
+      0.50 1.5 233 273 168 260 ];
 long = grp == 6;
 g = grp;  if long, g = 2; end
 mp = C(g, 1);  L = C(g, 2);  r = C(g, 3);  b0 = C(g, 4);  p = C(g, 5);  mid = ceil((r + b0) / 2);
@@ -23,7 +23,7 @@ if long                                                   % name, drag, tau_pred
     J = {'none', 0, 0, 0, 0; 'none', 1, 0, 0, 0; 'payload', 0, 290, 0, 0; 'payload', 1, 290, 0, 0
          'both82', 0, 82, 82, 0; 'both82', 1, 82, 82, 0; 'state', 0, 0, 0, 3; 'state', 1, 0, 0, 3};
 else
-    J = {'none', 0, 0, 0, 0; 'none', 1, 0, 0, 0; 'payload', 0, r, 0, 0
+    J = {'none', 0, 0, 0, 0; 'none', 1, 0, 0, 0; 'payload', 0, r, 0, 0; 'payload', 0, 82, 0, 0; 'payload', 0, C(g, 6), 0, 0
          'payload', 1, r, 0, 0; 'payload', 1, r + 30, 0, 0; 'payload', 1, mid, 0, 0; 'payload', 1, b0, 0, 0
          'payload', 1, 2 * b0 - mid, 0, 0
          'both82', 0, 82, 82, 0; 'both82', 1, 82, 82, 0; 'reference', 0, 0, p, 0; 'reference', 1, 0, p, 0
