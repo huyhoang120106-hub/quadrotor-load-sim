@@ -3,6 +3,7 @@ function n18_forty(grp, shard, nsh, only)
 %
 %   n18_forty(1, 3, 8)        % load 1..5 of the table C, shard 3 of 8 of the segments of s40.txt
 %   n18_forty(6, 3, 10)       % 600 s flights at the nominal load (files in seg600/, same names), shard 3 of 10
+%   n18_forty(11, 3, 10)      % 600 s flights at load 1..5 (group 11..15), shard 3 of 10; group 12 leaves out what 6 has flown
 %   n18_forty(1, 3, 8, 1)     % the first segment only (test)
 %
 %  Same calls as n14_pair and n16_state_pred (column g_psens, nominal P2, circle, DoHarm [0 1]). 'drag' adds 1 + 0.5 on the
@@ -15,11 +16,18 @@ C = [ 0.25 1.0 446 527 133 480        % payload [kg], cable [m], rule, balance, 
       0.65 1.0 222 258 172 240
       0.50 0.5 295 360 151 330
       0.50 1.5 233 273 168 260 ];
-long = grp == 6;
-g = grp;  if long, g = 2; end
+long = grp >= 6;
+g = grp;  if grp == 6, g = 2; elseif long, g = grp - 10; end
 mp = C(g, 1);  L = C(g, 2);  r = C(g, 3);  b0 = C(g, 4);  p = C(g, 5);  mid = ceil((r + b0) / 2);
 P = n16_poles();
-if long                                                   % name, drag, tau_pred, tau_prev, pole set (0 = no block)
+if grp > 10                                               % name, drag, tau_pred, tau_prev, pole set (0 = no block)
+    J = {'payload', 0, 82, 0, 0; 'payload', 0, r, 0, 0; 'payload', 1, r, 0, 0; 'payload', 1, r + 30, 0, 0
+         'reference', 0, 0, p, 0; 'reference', 1, 0, p, 0; 'state', 0, 0, 0, 6; 'state', 1, 0, 0, 6};
+    if g ~= 2
+        J = [J; {'none', 0, 0, 0, 0; 'none', 1, 0, 0, 0; 'payload', 1, mid, 0, 0; 'both82', 0, 82, 82, 0; 'both82', 1, 82, 82, 0
+                 'state', 0, 0, 0, 3; 'state', 1, 0, 0, 3}];
+    end
+elseif long
     J = {'none', 0, 0, 0, 0; 'none', 1, 0, 0, 0; 'payload', 0, 290, 0, 0; 'payload', 1, 290, 0, 0
          'both82', 0, 82, 82, 0; 'both82', 1, 82, 82, 0; 'state', 0, 0, 0, 3; 'state', 1, 0, 0, 3};
 else

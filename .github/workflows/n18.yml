@@ -4,7 +4,8 @@ name: ways to remove the lag on 40 segments, five payload configurations (N18)
 #   gh workflow run n18.yml                 all flights
 #   gh workflow run n18.yml -f only=1 -f jobs='[{"g":2,"s":1,"n":8},{"g":6,"s":1,"n":10}]'      test
 # File: rerun/n18_forty.m. Groups 1 to 5: payload configurations, 8 shards each, 3600 flights of 200 s. Group 6: 10 shards,
-# 272 flights of 600 s (34 records) at the nominal load. Values printed in the logs and kept as artifacts.
+# 272 flights of 600 s (34 records) at the nominal load.
+# Groups 11 to 15, only with -f jobs='...': 600 s flights at the five payload configurations, 10 shards each, 2312 flights. Values printed in the logs and kept as artifacts.
 
 on:
   workflow_dispatch:
@@ -113,7 +114,7 @@ jobs:
         with:
           name: wind-s40
       - uses: actions/download-artifact@v4
-        if: matrix.job.g == 6
+        if: matrix.job.g >= 6
         with:
           name: wind-s40-long
           path: seg600
