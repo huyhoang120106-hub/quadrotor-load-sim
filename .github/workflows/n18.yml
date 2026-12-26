@@ -1,0 +1,128 @@
+name: ways to remove the lag on 40 segments, five payload configurations (N18)
+
+# Development segments only (rerun/s40.txt); no held-out day is used. Manual start:
+#   gh workflow run n18.yml                 all flights
+#   gh workflow run n18.yml -f only=1 -f jobs='[{"g":2,"s":1,"n":8},{"g":6,"s":1,"n":10}]'      test
+# File: rerun/n18_forty.m. Groups 1 to 5: payload configurations, 8 shards each, 3200 flights of 200 s. Group 6: 10 shards,
+# 320 flights of 600 s at the nominal load. Values printed in the logs and kept as artifacts.
+
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: 'JSON list of {g: group, s: shard, n: number of shards}; empty = all'
+        default: ''
+      only:
+        description: 'number of segments per job (40 = all)'
+        default: '40'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  wind:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    outputs:
+      jobs: ${{ steps.list.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: segments exported by an earlier run
+        id: seg
+        uses: actions/cache@v4
+        with:
+          path: seg
+          key: s40-${{ hashFiles('rerun/s40.txt', 'rerun/s40hover.txt', 'rerun/m5_*.txt', 'python/**/*.py') }}
+      - uses: actions/setup-python@v5
+        if: steps.seg.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.13"
+      - name: python packages
+        if: steps.seg.outputs.cache-hit != 'true'
+        run: |
+          python -m pip install numpy scipy
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: export the segments from NREL M5
+        if: steps.seg.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p m5/dev m5/explore seg
+          tr -d '\r' < rerun/m5_dev_urls.txt | xargs -P 8 -n 1 sh -c 'curl -fsS --retry 5 --retry-delay 10 --max-time 900 -o "m5/dev/$(basename "$0")" "$0"'
+          [ "$(ls m5/dev/*.mat | wc -l)" -eq 260 ]
+          tr -d '\r' < rerun/m5_explore_files.txt | while read -r f; do [ -z "$f" ] || ln "m5/dev/$f" "m5/explore/$f"; done
+          python python/export_wind_sim.py --real-dir m5/dev     --real-split dev --real-max 10000 --ckpt w4_frozen_20hz_t150_train2345_s0 --out wind_real_t150.mat > /dev/null &
+          a=$!
+          python python/export_wind_sim.py --real-dir m5/explore --real-split dev --real-max 10000 --ckpt w4_frozen_20hz_t150_train2345_s0 --out wind_expl_t150.mat > /dev/null
+          wait $a
+          cat rerun/s40.txt rerun/s40hover.txt | sort -u | while read -r f; do cp "$f" seg/; done
+          [ "$(ls seg/*.mat | wc -l)" -eq 51 ]
+      - name: 600 s records exported by an earlier run
+        id: long
+        uses: actions/cache@v4
+        with:
+          path: seg600
+          key: s40long-${{ hashFiles('rerun/s40.txt', 'rerun/n18_long_wind.py', 'rerun/m5_*.txt', 'python/**/*.py') }}
+      - uses: actions/setup-python@v5
+        if: steps.long.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.13"
+      - name: export the 600 s records of the same files and heights
+        if: steps.long.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          python -m pip install numpy scipy
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          mkdir -p m5/dev long seg600
+          python rerun/n18_long_wind.py names seg m5/dev m5/names
+          tr -d '\r' < rerun/m5_dev_urls.txt | grep -F -f m5/names/names.txt | xargs -P 8 -n 1 sh -c 'curl -fsS --retry 5 --retry-delay 10 --max-time 900 -o "m5/dev/$(basename "$0")" "$0"'
+          python rerun/n18_long_wind.py list seg m5/dev m5/pick
+          python python/export_wind_sim.py --real-dir m5/pick --real-split dev --real-max 10000 --real-dur 600 --ckpt w4_frozen_20hz_t150_train2345_s0 --out long/long.mat | tail -5
+          python rerun/n18_long_wind.py pick seg long seg600
+      - name: list of jobs
+        id: list
+        run: |
+          j='${{ inputs.jobs }}'
+          if [ -z "$j" ]; then j=$(python3 -c 'import json; print(json.dumps([dict(g=g, s=s, n=8) for g in range(1, 6) for s in range(1, 9)] + [dict(g=6, s=s, n=10) for s in range(1, 11)]))'); fi
+          echo "jobs=$j" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wind-s40
+          path: seg/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wind-s40-long
+          path: seg600/
+
+  run:
+    needs: wind
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.wind.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2022b
+          products: Simulink
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: wind-s40
+      - uses: actions/download-artifact@v4
+        if: matrix.job.g == 6
+        with:
+          name: wind-s40-long
+          path: seg600
+      - uses: matlab-actions/run-command@v2
+        with:
+          command: setup_path; addpath('rerun'); n18_forty(${{ matrix.job.g }}, ${{ matrix.job.s }}, ${{ matrix.job.n }}, ${{ inputs.only }})
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n18-${{ matrix.job.g }}-${{ matrix.job.s }}
+          path: results/n18/
+
