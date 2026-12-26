@@ -7,6 +7,10 @@ name: prediction of the state, the reference and the payload force over the lag 
 
 on:
   workflow_dispatch:
+    inputs:
+      ext:
+        description: '1 = only the pole sets beyond the edge of the first sweep (100 flights)'
+        default: '0'
 
 permissions:
   actions: read
@@ -77,7 +81,7 @@ jobs:
           name: wind-fixed5
       - uses: matlab-actions/run-command@v2
         with:
-          command: setup_path; addpath('rerun'); n16_state_pred(${{ matrix.seg }}, ${{ matrix.grp }})
+          command: setup_path; addpath('rerun'); n16_state_pred(${{ matrix.seg }}, ${{ matrix.grp }}, ${{ inputs.ext }})
       - uses: actions/upload-artifact@v4
         if: always()
         with:

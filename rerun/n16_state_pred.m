@@ -1,4 +1,4 @@
-function n16_state_pred(seg, grp)
+function n16_state_pred(seg, grp, ext)
 %N16_STATE_PRED  Prediction of the vehicle's state, the reference and the payload force over the lag of the force path.
 %
 %   n16_state_pred(1, 1:2)     % segment 1..5 of the fixed-5, loads of table C
@@ -10,9 +10,12 @@ function n16_state_pred(seg, grp)
 %  'common' = 82 ms on both axes. Observer poles (continuous time) [rad/s]: two for position and velocity / three for the
 %  payload force, see P. tau_pred = tau_prev = 0 with the block on.
 %  Controls (0.5 kg, 1.0 m, 290 ms, with the drag term): without the block, and with the block in pass-through = N12.
-%  Writes results/n16/n16_g<grp>_s<seg>.mat after every flight and resumes from it.
+%  ext = 1: only the pole sets 5 and 6, beyond the edge of the first sweep, with the lag per axis, and no control.
+%  Writes results/n16/n16_g<grp>_s<seg>_x<ext>.mat after every flight and resumes from it.
 C = [0.25 1.0; 0.50 1.0; 0.65 1.0; 0.50 0.5; 0.50 1.5];                      % payload [kg], cable [m]
 P = n16_poles();
+if nargin < 3, ext = 0; end
+Q = 1:4;  if ext, Q = 5:6; end
 [files, ~] = p2_fixed5('Quiet', true);
 f = files{seg};
 out = fullfile(repo_root(), 'results', 'n16');
@@ -21,13 +24,13 @@ inserted = false;
 for g = grp(:).'
     mp = C(g, 1);  L = C(g, 2);
     J = {};                                                                   % name, drag, h x, h y [ms], poles, tau_pred [ms]
-    if g == 2, J = {'no block', 1, 0, 0, 0, 290; 'block off', 1, 0, 0, 0, 290}; end
+    if g == 2 && ~ext, J = {'no block', 1, 0, 0, 0, 290; 'block off', 1, 0, 0, 0, 290}; end
     for d = [1 0]
-        for q = 1:size(P, 1), J = [J; {'axis', d, 66.5, 96.6, q, 0}]; end %#ok<AGROW>
-        J = [J; {'common', d, 82, 82, 3, 0}]; %#ok<AGROW>
+        for q = Q, J = [J; {'axis', d, 66.5, 96.6, q, 0}]; end %#ok<AGROW>
+        if ~ext, J = [J; {'common', d, 82, 82, 3, 0}]; end %#ok<AGROW>
     end
     n = size(J, 1);
-    fn = fullfile(out, sprintf('n16_g%d_s%d.mat', g, seg));
+    fn = fullfile(out, sprintf('n16_g%d_s%d_x%d.mat', g, seg, ext));
     V = nan(n, 1);  F = repmat({''}, n, 1);  done = false(n, 1);
     if exist(fn, 'file') == 2, Z = load(fn); V = Z.V; F = Z.F; done = Z.done; end
     for k = find(~done(:).')
@@ -63,8 +66,8 @@ for g = grp(:).'
         q = [0 0];  if J{k, 5} > 0, q = P(J{k, 5}, :); end
         fprintf('N16 | %.2f | %.1f | %s | drag %d | %s | h %.1f %.1f | poles %.1f %.1f | pred %3d | %.6f | %s | (%.0f s)\n', ...
             mp, L, f(end-8:end-4), J{k, 2}, J{k, 1}, J{k, 3}, J{k, 4}, q(1), q(2), J{k, 6}, V(k), F{k}, toc(tc));
-        if g == 2 && k == 1, assert(isfinite(V(1)), 'n16: the control does not run (%s) - stopped.', F{1}); end
-        if g == 2 && k == 2, assert(V(2) == V(1), 'n16: the block in pass-through changes the result - stopped.'); end
+        if g == 2 && ~ext && k == 1, assert(isfinite(V(1)), 'n16: the control does not run (%s) - stopped.', F{1}); end
+        if g == 2 && ~ext && k == 2, assert(V(2) == V(1), 'n16: the block in pass-through changes the result - stopped.'); end
     end
 end
 end
