@@ -3,6 +3,7 @@ name: varying delay and references without a period on 40 segments (N19)
 # Development segments only (rerun/s40.txt); no held-out day is used. Manual start:
 #   gh workflow run n19.yml                 all 1280 flights, 24 jobs
 #   gh workflow run n19.yml -f only=1 -f jobs='[{"p":1,"s":1,"n":12},{"p":2,"s":1,"n":8},{"p":3,"s":1,"n":4}]'      test
+# Parts 4 and 5 (reference preview, 280 flights) only with -f jobs='...'.
 # File: rerun/n19_advice.m. Values printed in the logs and kept as artifacts.
 
 on:

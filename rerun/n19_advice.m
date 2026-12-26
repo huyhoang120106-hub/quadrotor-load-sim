@@ -5,21 +5,24 @@ function n19_advice(part, shard, nsh, only)
 %   n19_advice(1, 3, 12)       % part, shard 3 of 12
 %   n19_advice(1, 3, 12, 1)    % the first segment only (test)
 %
+%  Parts 4 and 5: the references of parts 2 and 3 with the reference acceleration advanced by 180 ms and no prediction.
+%
 %  Same calls as n15_horizon and part 2 of n7_varying_delay (column g_psens, nominal P2). 'drag' adds 1 + 0.5 on the wind
 %  feed-forward. Part 1: the delay block is added IN MEMORY; the control has the block at 0 ms. Part 2: traj_type 5 is written
 %  into the reference block IN MEMORY (sync_eml_blocks). Observer: 'circle' = constant and 1.575 rad/s, 'pendulum' = constant
 %  and the pendulum frequency, 'exact' = the four frequencies of the sines and the pendulum.
 %  Writes results/n19/n19_p<part>_<shard>.mat after every flight and resumes from it.
-L = 1.0;  mp = 0.5;
+L = 1.0;  mp = 0.5;  prev = 180 * (part > 3);                                     % advance of the reference [ms]
 if part == 1                                                                     % name, drag, pred [ms], extra
     J = {'none', 1, 290, ''; 'constant', 1, 0, ''; 'constant', 1, 290, ''; 'constant', 1, 344, ''};
     for p = {'sine 20', 'sine 3', 'random'}
         J = [J; {p{1}, 1, 0, ''; p{1}, 1, 290, ''; p{1}, 1, 344, ''; p{1}, 1, 290, 'follow'}]; %#ok<AGROW>
     end
     cond = 'Test 4';
-elseif part == 2
+elseif part == 2 || part == 4
     J = {};
     for d = [0 1]
+        if part == 4, J = [J; {'pendulum', d, 0, 'preview'; 'circle', d, 0, 'preview'}]; continue; end %#ok<AGROW>
         for h = [0 82 290], J = [J; {'pendulum', d, h, ''}]; end %#ok<AGROW>
         for h = [0 290], J = [J; {'circle', d, h, ''}]; end %#ok<AGROW>
     end
@@ -27,6 +30,7 @@ elseif part == 2
     assert(sync_eml_blocks('Apply', true), 'n19:sync', 'the reference was not written into the model');
 else
     J = {'exact', 0, 0, ''; 'exact', 0, 170, ''; 'exact', 1, 0, ''; 'exact', 1, 170, ''; 'circle', 0, 0, ''; 'circle', 0, 290, ''};
+    if part == 5, J = {'exact', 0, 0, 'preview'; 'exact', 1, 0, 'preview'; 'circle', 0, 0, 'preview'}; end
     cond = 'Multisine';
     evalc('evalin(''base'', ''init_MOBADC_params'')');
     C = op_set('Multisine');
@@ -59,14 +63,14 @@ for i = 1:numel(s)
         end
         [~, M] = pa_configs(s{i}, 'Grid', true, 'PlantModel', 'p2', 'SensorDelayMs', 50, 'PayloadModel', 1, ...
             'PayloadWind', 0.5, 'OnDiverge', 'flag', 'Quiet', true, 'PredDelay', true, 'Only', {'g_psens'}, ...
-            'Cond', cond, 'L', L, 'MP', mp, im{:}, 'TauPred', J{k, 3} / 1000, 'TauPrev', 0, x{:});
+            'Cond', cond, 'L', L, 'MP', mp, im{:}, 'TauPred', J{k, 3} / 1000, 'TauPrev', prev / 1000, x{:});
         try, Simulink.sdi.clear; catch, end
         b = @(v) evalin('base', v);
-        assert(b('tau_prev') == 0 && abs(b('tau_pred') - J{k, 3} / 1000) < 1e-12, 'n19:horizon', 'the horizon was not set');
-        if part < 3
+        assert(abs(b('tau_prev') - prev / 1000) < 1e-12 && abs(b('tau_pred') - J{k, 3} / 1000) < 1e-12, 'n19:horizon', 'the horizon was not set');
+        if any(part == [1 2 4])
             w = 1.575;  if strcmp(J{k, 1}, 'pendulum'), w = sqrt(9.81 / L); end
             assert(abs(max(b('do_w')) - w) < 1e-9, 'n19:observer', 'the frequency of the observer was not set');
-            assert(b('traj_type') == 1 + 4 * (part == 2), 'n19:reference', 'the reference was not set');
+            assert(b('traj_type') == 1 + 4 * (part ~= 1), 'n19:reference', 'the reference was not set');
         end
         m = M.g_psens;                                                          % validity as in n6_horizon_choice
         if isfield(m, 'crashed') && m.crashed,          F{i, k} = 'crash';
