@@ -10,6 +10,7 @@ function n23_spikes(g, shard, nsh, only)
 %   n23_spikes(5, 1, 1)        % controls: limit written into the block at its value (as n10_sensor), and removed, nominal sensor
 %   n23_spikes(6, 1, 1)        % hover, constant wind, no noise: moment command multiplied by N <= 1
 %   n23_spikes(7, 1, 8)        % 'var long' with the outlier check: threshold 2 and 4 m/s, window 11 and 31 samples (PAW only)
+%   n23_spikes(8, 1, 2)        % group 6 again, wind feed-forward on from the start instead of from 30 s, finer steps of N
 %   n23_spikes(1, 1, 6, 2)     % the first 2 flights only (test)
 %
 %  The limit |tau| <= 0.5 N.m of the moment command is a constant of the block Motor_Allocation; it is changed in memory only.
@@ -67,8 +68,10 @@ switch g
         for i = 1:5, for l = [0.5 BIG], for d = {'Test 4', 'Hover'}, add(a{i}, d{1}, 'PAW', 'nominal', 0, l, 1, [], 200); end, end, end
     case 6
         for p = P, for n = [1 0.9 0.85 0.75 0.7 0.6], add('constant 4', 'Hover', p{1}, 'none', 0, 0.5, n, [], 90); end, end
+    case 8
+        for p = P, for n = [1 0.9 0.87 0.85 0.84 0.83 0.82 0.81 0.8 0.78 0.75], add('constant 4', 'Hover', p{1}, 'from 0', 0, 0.5, n, [], 150); end, end
 end
-if any(g == 4:6), J = J(shard:nsh:end); end
+if any(g == [4:6 8]), J = J(shard:nsh:end); end
 if nargin > 3, J = J(1:min(only, numel(J))); end
 out = fullfile(repo_root(), 'results', 'n23');
 if ~exist(out, 'dir'), mkdir(out); end
@@ -80,7 +83,7 @@ for k = 1:n
     if done(k), continue; end
     tc = tic;  c = J(k);
     [V(k), F{k}, A(k), T45(k), e, C{k}] = fly(c);
-    if ~any(g == [2 6]), C{k} = []; end
+    if ~any(g == [2 6 8]), C{k} = []; end
     done(k) = true;
     save(fn, 'J', 'V', 'A', 'T45', 'F', 'C', 'done', 'g', 'shard', 'nsh');
     m = 'on';  if ~isempty(c.motors), m = 'off'; end
@@ -146,7 +149,7 @@ end
 
 function f = constant_wind(U, kind, stop)
 %CONSTANT_WIND  Constant wind (U, 0, 0) m/s on the bodies; the measured wind with one error (length [s]) at 60 s or two (spacing [s]).
-%  The feed-forward of the measured wind starts at 30 s (t_valid_from).
+%  The feed-forward of the measured wind starts at 30 s (t_valid_from), with kind 'from 0' at 0.05 s.
 S = struct();
 S.fs = 20;  S.plant_fs = 20;  S.t = (0:0.05:stop + 1)';  S.t_plant = S.t;
 w = zeros(numel(S.t), 3);  w(:, 1) = U;  m = w;
@@ -160,7 +163,8 @@ S.w_true = w;  S.w_meas = m;  S.w_plant = w;
 S.sensor_noise = 0;  S.sensor_bias = 0;  S.source = 'synthetic';  S.wind_type = 0;  S.index = 0;  S.seed = 0;
 S.mean_dir_deg = 0;  S.rotated = 0;  S.duration_s = stop + 1;
 S.tau_ms = 150;  S.window_s = 30;  S.t_valid_from = 30;  S.skill_check = 0;           % the wind prediction is not used
-S.t_pred = S.t(S.t >= 30 - 1e-9);  S.w_hat = zeros(numel(S.t_pred), 3);  S.w_hat(:, 1) = U;
+if strcmp(kind, 'from 0'), S.t_valid_from = 0.05; end
+S.t_pred = S.t(S.t >= S.t_valid_from - 1e-9);  S.w_hat = zeros(numel(S.t_pred), 3);  S.w_hat(:, 1) = U;
 f = fullfile(tempdir, 'n23wind_i0001.mat');
 save(f, '-struct', 'S');
 end
