@@ -1,0 +1,76 @@
+wind_expl_t150_i0017.mat|Hover|PAW|var spike 10
+wind_expl_t150_i0017.mat|Test 4|PAW|var spike 10
+wind_expl_t150_i0018.mat|Hover|PAW|var spike 10
+wind_expl_t150_i0018.mat|Test 4|PAW|var spike 10
+wind_expl_t150_i0018.mat|Test 4|PA|var spike 10
+wind_expl_t150_i0071.mat|Hover|PA|var spike 10
+wind_expl_t150_i0072.mat|Hover|PAW|var spike 10
+wind_expl_t150_i0072.mat|Test 4|PAW|var spike 10
+wind_expl_t150_i0090.mat|Hover|PAW|var spike 10
+wind_expl_t150_i0090.mat|Hover|PA|var spike 10
+wind_expl_t150_i0111.mat|Hover|PAW|var spike 10
+wind_expl_t150_i0145.mat|Test 4|PAW|var spike 10
+wind_expl_t150_i0145.mat|Test 4|PA|var spike 10
+wind_expl_t150_i0162.mat|Test 4|PAW|var spike 10
+wind_expl_t150_i0162.mat|Test 4|PA|var spike 10
+wind_expl_t150_i0179.mat|Hover|PAW|var spike 10
+wind_expl_t150_i0179.mat|Hover|PA|var spike 10
+wind_expl_t150_i0179.mat|Test 4|PAW|var spike 10
+wind_expl_t150_i0179.mat|Test 4|PA|var spike 10
+wind_expl_t150_i0201.mat|Hover|PAW|var spike 10
+wind_expl_t150_i0201.mat|Hover|PA|var spike 10
+wind_expl_t150_i0233.mat|Hover|PAW|var spike 10
+wind_expl_t150_i0233.mat|Hover|PA|var spike 10
+wind_expl_t150_i0233.mat|Test 4|PAW|var spike 10
+wind_expl_t150_i0233.mat|Test 4|PA|var spike 10
+wind_expl_t150_i0243.mat|Hover|PAW|var spike 10
+wind_expl_t150_i0243.mat|Hover|PA|var spike 10
+wind_expl_t150_i0290.mat|Hover|PAW|lat var
+wind_expl_t150_i0290.mat|Hover|PAW|var spike 10
+wind_expl_t150_i0290.mat|Test 4|PAW|lat 100
+wind_expl_t150_i0290.mat|Test 4|PAW|lat var
+wind_expl_t150_i0290.mat|Test 4|PAW|nominal
+wind_expl_t150_i0290.mat|Test 4|PAW|spike 10
+wind_expl_t150_i0290.mat|Test 4|PAW|spike 5
+wind_expl_t150_i0290.mat|Test 4|PAW|var spike 10
+wind_expl_t150_i0290.mat|Test 4|PA|lat var
+wind_expl_t150_i0290.mat|Test 4|PA|var spike 10
+wind_expl_t150_i0327.mat|Hover|PAW|var spike 10
+wind_expl_t150_i0327.mat|Hover|PA|var spike 10
+wind_expl_t150_i0327.mat|Test 4|PAW|var spike 10
+wind_expl_t150_i0327.mat|Test 4|PA|var spike 10
+wind_expl_t150_i0355.mat|Test 4|PAW|var spike 10
+wind_expl_t150_i0373.mat|Hover|PAW|var spike 10
+wind_expl_t150_i0373.mat|Hover|PA|var spike 10
+wind_expl_t150_i0373.mat|Test 4|PAW|var spike 10
+wind_expl_t150_i0373.mat|Test 4|PA|var spike 10
+wind_expl_t150_i0385.mat|Hover|PAW|var spike 10
+wind_expl_t150_i0385.mat|Test 4|PAW|var spike 10
+wind_expl_t150_i0399.mat|Hover|PAW|var spike 10
+wind_expl_t150_i0399.mat|Hover|PA|var spike 10
+wind_expl_t150_i0399.mat|Test 4|PAW|var spike 10
+wind_expl_t150_i0399.mat|Test 4|PA|var spike 10
+wind_expl_t150_i0440.mat|Hover|PAW|var spike 10
+wind_real_t150_i0131.mat|Test 4|PAW|var spike 10
+wind_real_t150_i0131.mat|Test 4|PA|var spike 10
+wind_real_t150_i0192.mat|Hover|PAW|spike 10
+wind_real_t150_i0192.mat|Hover|PAW|var spike 10
+wind_real_t150_i0192.mat|Hover|PA|spike 10
+wind_real_t150_i0192.mat|Hover|PA|var spike 10
+wind_real_t150_i0192.mat|Test 4|PAW|spike 10
+wind_real_t150_i0192.mat|Test 4|PAW|var spike 10
+wind_real_t150_i0192.mat|Test 4|PA|spike 10
+wind_real_t150_i0192.mat|Test 4|PA|var spike 10
+wind_real_t150_i0251.mat|Test 4|PAW|var spike 10
+wind_real_t150_i0251.mat|Test 4|PA|var spike 10
+wind_real_t150_i0327.mat|Hover|PAW|var spike 10
+wind_real_t150_i0327.mat|Hover|PA|var spike 10
+wind_real_t150_i0327.mat|Test 4|PAW|var spike 10
+wind_real_t150_i0327.mat|Test 4|PA|var spike 10
+wind_real_t150_i0452.mat|Hover|PAW|var spike 10
+wind_real_t150_i0452.mat|Hover|PA|var spike 10
+wind_real_t150_i0452.mat|Test 4|PAW|var spike 10
+wind_real_t150_i0452.mat|Test 4|PA|var spike 10
+wind_real_t150_i0705.mat|Test 4|PAW|var spike 10
+wind_real_t150_i0900.mat|Hover|PAW|var spike 10
+wind_real_t150_i0900.mat|Test 4|PAW|var spike 10
