@@ -9,11 +9,12 @@ function n23_spikes(g, shard, nsh, only)
 %   n23_spikes(4, 1, 1)        % segments of n22_extra.txt with the outlier check
 %   n23_spikes(5, 1, 1)        % controls: limit written into the block at its value (as n10_sensor), and removed, nominal sensor
 %   n23_spikes(6, 1, 1)        % hover, constant wind, no noise: moment command multiplied by N <= 1
+%   n23_spikes(7, 1, 8)        % 'var long' with the outlier check: threshold 2 and 4 m/s, window 11 and 31 samples (PAW only)
 %   n23_spikes(1, 1, 6, 2)     % the first 2 flights only (test)
 %
 %  The limit |tau| <= 0.5 N.m of the moment command is a constant of the block Motor_Allocation; it is changed in memory only.
 %  Outlier check ('med' 3): a sample that lies more than 3 m/s from the median of the last 21 samples (1 s) is replaced by that median;
-%  every other sample passes unchanged. At the sensor, before the link. 'med' 0, 1: as in n22_median.
+%  every other sample passes unchanged. At the sensor, before the link. 'med' 0, 1: as in n22_median. 4, 5: threshold 2, 4 m/s; 6, 7: window 11, 31.
 %  Printed: mean error over 140 to 200 s [m], largest |roll| or |pitch| after 20 s [deg], first time it exceeds 45 deg.
 %  Writes results/n23/n23_g<g>_<shard>.mat after every flight and resumes from it.
 here = fullfile(repo_root(), 'rerun');
@@ -37,7 +38,7 @@ switch g
         s = [0.05 0.10 0.15 0.20 0.30 0.50];  p = [0.10:0.05:0.60, 0.70 0.80 0.90 1.10 1.35 1.80];
         T = [s(:), zeros(numel(s), 1); 0.05 * ones(numel(p), 1), p(:)];
         for i = shard:nsh:size(T, 1)
-            for l = [0.5 BIG], add('constant 4', 'Hover', 'PAW', sprintf('error %.2f %.2f', T(i, :)), 0, l, 1, [], 35); end
+            for l = [0.5 BIG], add('constant 4', 'Hover', 'PAW', sprintf('error %.2f %.2f', T(i, :)), 0, l, 1, [], 75); end
         end
     case 3
         a = unique([c40; h43]);
@@ -46,6 +47,14 @@ switch g
             for d = {'Test 4', 'Hover'}
                 if strcmp(d{1}, 'Test 4') && ~any(strcmp(c40, a{i})) || strcmp(d{1}, 'Hover') && ~any(strcmp(h43, a{i})), continue; end
                 for k = 1:size(S, 1), for p = P, add(a{i}, d{1}, p{1}, S{k, :}, 0.5, 1, [], 200); end, end
+            end
+        end
+    case 7
+        a = unique([c40; h43]);
+        for i = shard:nsh:numel(a)
+            for d = {'Test 4', 'Hover'}
+                if strcmp(d{1}, 'Test 4') && ~any(strcmp(c40, a{i})) || strcmp(d{1}, 'Hover') && ~any(strcmp(h43, a{i})), continue; end
+                for k = 4:7, add(a{i}, d{1}, 'PAW', 'var long', k, 0.5, 1, [], 200); end
             end
         end
     case 4
@@ -57,9 +66,9 @@ switch g
         assert(numel(a) == 5, 'n23: control segments.');
         for i = 1:5, for l = [0.5 BIG], for d = {'Test 4', 'Hover'}, add(a{i}, d{1}, 'PAW', 'nominal', 0, l, 1, [], 200); end, end, end
     case 6
-        for p = P, for n = [1 0.9 0.85 0.75 0.7 0.6], add('constant 4', 'Hover', p{1}, 'none', 0, 0.5, n, [], 60); end, end
+        for p = P, for n = [1 0.9 0.85 0.75 0.7 0.6], add('constant 4', 'Hover', p{1}, 'none', 0, 0.5, n, [], 90); end, end
 end
-if g >= 4, J = J(shard:nsh:end); end
+if any(g == 4:6), J = J(shard:nsh:end); end
 if nargin > 3, J = J(1:min(only, numel(J))); end
 out = fullfile(repo_root(), 'results', 'n23');
 if ~exist(out, 'dir'), mkdir(out); end
@@ -136,13 +145,14 @@ end
 end
 
 function f = constant_wind(U, kind, stop)
-%CONSTANT_WIND  Constant wind (U, 0, 0) m/s on the bodies; the measured wind with one error (length [s]) at 20 s or two (spacing [s]).
+%CONSTANT_WIND  Constant wind (U, 0, 0) m/s on the bodies; the measured wind with one error (length [s]) at 60 s or two (spacing [s]).
+%  The feed-forward of the measured wind starts at 30 s (t_valid_from).
 S = struct();
 S.fs = 20;  S.plant_fs = 20;  S.t = (0:0.05:stop + 1)';  S.t_plant = S.t;
 w = zeros(numel(S.t), 3);  w(:, 1) = U;  m = w;
 if startsWith(kind, 'error')
     q = sscanf(kind, 'error %f %f');
-    n = round(q(1) / 0.05);  k = 401 + (0:n - 1);
+    n = round(q(1) / 0.05);  k = 1201 + (0:n - 1);
     m(k, 1) = m(k, 1) + 10;
     if q(2) > 0, k = k + round(q(2) / 0.05);  m(k, 1) = m(k, 1) + 10; end
 end
@@ -178,7 +188,7 @@ if any(strcmp(q, 'long'))
     end
     w(:, 1:2) = w(:, 1:2) + a;
 end
-if med == 1, w = median3(w); elseif med == 3, w = check21(w); end
+if med == 1, w = median3(w); elseif med >= 3, q3 = [21 3; 21 2; 21 4; 11 3; 31 3];  w = check(w, q3(med - 2, 1), q3(med - 2, 2)); end
 if any(strcmp(q, 'var')), w = w(max(1, i - floor(3 * U(:, 1))), :); end      % the link
 if strcmp(kind, 'nominal') && ~med, f = file; return; end
 S.w_meas = w;
@@ -194,10 +204,10 @@ i = (1:size(p, 1))';  w = p;
 for c = 1:size(p, 2), w(:, c) = median([p(:, c), p(max(1, i - 1), c), p(max(1, i - 2), c)], 2); end
 end
 
-function w = check21(p)
-m = movmedian([repmat(p(1, :), 20, 1); p], [20 0], 1);
-m = m(21:end, :);
-b = sqrt(sum((p(:, 1:2) - m(:, 1:2)).^2, 2)) > 3;
+function w = check(p, n, h)
+m = movmedian([repmat(p(1, :), n - 1, 1); p], [n - 1, 0], 1);
+m = m(n:end, :);
+b = sqrt(sum((p(:, 1:2) - m(:, 1:2)).^2, 2)) > h;
 w = p;  w(b, :) = m(b, :);
 end
 

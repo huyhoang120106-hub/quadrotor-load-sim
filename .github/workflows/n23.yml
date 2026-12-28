@@ -1,7 +1,7 @@
 name: spikes of the wind sensor (N23)
 
 # Development segments only (rerun/s40.txt, rerun/s40hover.txt, rerun/n22_extra.txt); no held-out day is used. Manual start:
-#   gh workflow run n23.yml                 all six groups, 1072 flights, 32 jobs
+#   gh workflow run n23.yml                 all seven groups, 1404 flights, 39 jobs
 #   gh workflow run n23.yml -f only=1       test, with a list of jobs
 # File: rerun/n23_spikes.m. Values printed in the logs and kept as artifacts.
 
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: 'JSON list of {g: group 1 to 6, s: shard, n: number of shards}; empty = all'
+        description: 'JSON list of {g: group 1 to 7, s: shard, n: number of shards}; empty = all'
         default: ''
       only:
         description: 'number of flights per job (999 = all)'
@@ -60,7 +60,7 @@ jobs:
         id: list
         run: |
           j='${{ inputs.jobs }}'
-          if [ -z "$j" ]; then j=$(python3 -c 'import json; print(json.dumps([dict(g=g, s=s, n=n) for g, n in ((1, 5), (2, 2), (3, 22), (4, 1), (5, 1), (6, 1)) for s in range(1, n + 1)]))'); fi
+          if [ -z "$j" ]; then j=$(python3 -c 'import json; print(json.dumps([dict(g=g, s=s, n=n) for g, n in ((1, 5), (2, 2), (3, 21), (4, 1), (5, 1), (6, 1), (7, 8)) for s in range(1, n + 1)]))'); fi
           echo "jobs=$j" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
