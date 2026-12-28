@@ -1,15 +1,16 @@
 name: median filter on the wind sensor (N22)
 
 # Development segments only (rerun/s40.txt, rerun/s40hover.txt, rerun/n22_extra.txt); no held-out day is used. Manual start:
-#   gh workflow run n22.yml                 all 543 flights, 21 jobs
+#   gh workflow run n22.yml                 groups 1 to 4, 543 flights, 21 jobs
 #   gh workflow run n22.yml -f only=1 -f jobs='[{"g":1,"s":1,"n":16},{"g":3,"s":1,"n":1}]'      test
+#   group 5 (498 flights): -f jobs='[{"g":5,"s":1,"n":16}, ... ]' with s = 1 to 16
 # File: rerun/n22_median.m. Values printed in the logs and kept as artifacts.
 
 on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: 'JSON list of {g: group 1 to 4, s: shard, n: number of shards}; empty = all'
+        description: 'JSON list of {g: group 1 to 5, s: shard, n: number of shards}; empty = all'
         default: ''
       only:
         description: 'number of flights per job (999 = all)'

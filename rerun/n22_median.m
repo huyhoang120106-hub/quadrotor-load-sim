@@ -5,10 +5,12 @@ function n22_median(g, shard, nsh, only)
 %   n22_median(2, 1, 1)        % segments of n22_extra.txt, without and with the filter
 %   n22_median(3, 1, 1)        % controls: circle, five segments, no filter, values known from n10_sensor
 %   n22_median(4, 1, 2)        % the eleven flights of n10_sensor that did not finish, ended just before the stop, with logs
+%   n22_median(5, 3, 16)       % a delay that varies and spikes of 10 m/s together: no filter, filter at the sensor, filter after the link
 %   n22_median(1, 3, 12, 2)    % the first 2 flights only (test)
 %
 %  Calls and spikes as in n10_sensor. The filter is causal: sample k becomes the median of samples k-2, k-1, k, per component;
-%  the sensor delay of 50 ms comes after it. The wind on the simulated bodies is unchanged.
+%  the sensor delay of 50 ms comes after it. The wind on the simulated bodies is unchanged. Column 'med': 0 no filter, 1 filter at
+%  the sensor, before a varying delay, 2 filter after it, on the received signal.
 %  Writes results/n22/n22_g<g>_<shard>.mat after every flight and resumes from it.
 here = fullfile(repo_root(), 'rerun');
 c40 = lines_of(fullfile(here, 's40.txt'));  h43 = lines_of(fullfile(here, 's40hover.txt'));
@@ -51,6 +53,18 @@ switch g
              b, 'Test 4', 'PAW', 'spike 10', false, 66.96;  b, 'Hover', 'PA', 'spike 10', false, 77.23
              b, 'Hover', 'PAW', 'spike 10', false, 82.63};
         J = J(shard:nsh:end, :);
+    case 5
+        a = unique([c40; h43]);
+        if shard == 1, body_wind({'wind_expl_t150_i0290.mat', 'wind_expl_t150_i0326.mat'}); end
+        a = a(shard:nsh:end);
+        for i = 1:numel(a)
+            for d = {'Test 4', 'Hover'}
+                if strcmp(d{1}, 'Test 4') && ~any(strcmp(c40, a{i})) || strcmp(d{1}, 'Hover') && ~any(strcmp(h43, a{i})), continue; end
+                for f = 0:2
+                    for p = P, J(end + 1, :) = {a{i}, d{1}, p{1}, 'var spike 10', f, 200}; end %#ok<AGROW>
+                end
+            end
+        end
 end
 if nargin > 3, J = J(1:min(only, size(J, 1)), :); end
 out = fullfile(repo_root(), 'results', 'n22');
@@ -151,16 +165,13 @@ sv = rng;  rng(9000000 + str2double(tok{1}), 'twister');
 U = rand(n, 3);
 rng(sv);
 q = strsplit(kind, ' ');
-if strcmp(kind, 'lat var')
-    w = w(max(1, i - floor(3 * U(:, 1))), :);
-elseif strcmp(q{1}, 'spike')
+if any(strcmp(q, 'spike'))                               % at the sensor
     k = U(:, 2) < 1 / 400;
-    w(k, 1:2) = w(k, 1:2) + str2double(q{2}) * [cos(2*pi*U(k, 3)), sin(2*pi*U(k, 3))];
+    w(k, 1:2) = w(k, 1:2) + str2double(q{end}) * [cos(2*pi*U(k, 3)), sin(2*pi*U(k, 3))];
 end
-if med
-    p = w;
-    for c = 1:size(w, 2), w(:, c) = median([p(:, c), p(max(1, i - 1), c), p(max(1, i - 2), c)], 2); end
-end
+if med == 1, w = median3(w); end
+if any(strcmp(q, 'var')), w = w(max(1, i - floor(3 * U(:, 1))), :); end      % the link
+if med == 2, w = median3(w); end
 W = struct('t', double(S.t(:)), 'v', w);
 if strcmp(kind, 'nominal') && ~med, f = file; return; end
 S.w_meas = w;
@@ -169,6 +180,25 @@ d = fullfile(tempdir, 'n22');
 if ~exist(d, 'dir'), mkdir(d); end
 f = fullfile(d, [nm e]);
 save(f, '-struct', 'S');
+end
+
+function w = median3(p)
+i = (1:size(p, 1))';  w = p;
+for c = 1:size(p, 2), w(:, c) = median([p(:, c), p(max(1, i - 1), c), p(max(1, i - 2), c)], 2); end
+end
+
+function body_wind(files)
+%BODY_WIND  Whether the spikes of the record are also in the wind that acts on the bodies.
+for j = 1:numel(files)
+    S = load(files{j});
+    if isfield(S, 'w_meas'), w = double(S.w_meas); else, w = double(S.w_true); end
+    d = [0; sqrt(sum(diff(w(:, 1:2)).^2, 2))];
+    tp = double(S.t_plant(:));  B = double(S.w_plant);
+    for k = find(d > 4)'
+        [~, h] = min(abs(tp - double(S.t(k))));  [~, h0] = min(abs(tp - double(S.t(max(1, k - 1)))));
+        fprintf('N22 body | %s | %.2f s | sensor jump %.1f m/s | jump of the wind on the bodies %.1f m/s\n', files{j}(6:end-4), S.t(k), d(k), norm(B(h, 1:2) - B(h0, 1:2)));
+    end
+end
 end
 
 function c = lines_of(f)
