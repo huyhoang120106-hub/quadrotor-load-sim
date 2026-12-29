@@ -14,7 +14,7 @@ function n29_onboard(g, shard, nsh, only)
 %  are used, as if they had been flown one after the other. No payload mass, cable length or lag enters.
 %  From the flight without prediction: ratio at sigma between the horizontal force that acts and the commanded one, per axis, over
 %  the first five and over all 14 laps: 'att' commanded total thrust times measured tilt, 'true' thrust of the motors times
-%  tilt, 'acc' vehicle mass times acceleration (this one contains the force of the payload).
+%  tilt, 'acc' vehicle mass times acceleration, which is 'true' plus the forces of payload and wind.
 %  Hover: Khat = 0, plant with 0.5; the measured roll and pitch carry a constant error of 1 deg in a direction that changes
 %  from segment to segment, flown with both signs, which is what a turn of the vehicle by 180 deg does to it.
 C = [ 0.25 1.0 487
@@ -75,7 +75,7 @@ end
 
 function q = circle(file, mp, L, tau, meas)
 q = struct('flag', '', 'err', NaN, 'P', nan(1, 14), 'e', nan(1, 14), 'H', []);
-x = {};  if meas, x = {'KeepLog', {'eta_log', 'f_i_log', 'p2_f_log', 'p2_Fcmd_log', 'nu_dot_log'}}; end
+x = {};  if meas, x = {'KeepLog', {'eta_log', 'f_i_log', 'p2_f_log', 'p2_Fcmd_log', 'dmf_true_log', 'dlf_true_log'}}; end
 bias([0; 0; 0]);
 [R, M] = pa_configs(file, 'Grid', true, 'PlantModel', 'p2', 'SensorDelayMs', 50, 'PayloadModel', 1, 'PayloadWind', 0.5, ...
     'OnDiverge', 'flag', 'Quiet', true, 'PredDelay', true, 'Only', {'g_psens'}, 'Cond', 'Test 4', 'L', L, 'MP', mp, ...
@@ -93,7 +93,8 @@ at = @(f, how) interp(r.log.(f), t, how);
 eta = at('eta_log', 'linear');  c = at('p2_Fcmd_log', 'previous');
 z = @(f) [f .* (cos(eta(:, 1)) .* sin(eta(:, 2)) .* cos(eta(:, 3)) + sin(eta(:, 1)) .* sin(eta(:, 3))), ...
           f .* (cos(eta(:, 1)) .* sin(eta(:, 2)) .* sin(eta(:, 3)) - sin(eta(:, 1)) .* cos(eta(:, 3)))];
-S = {z(sum(at('f_i_log', 'previous'), 2)), z(sum(at('p2_f_log', 'linear'), 2)), evalin('base', 'm') * at('nu_dot_log', 'linear')};
+S = {z(sum(at('f_i_log', 'previous'), 2)), z(sum(at('p2_f_log', 'linear'), 2)), []};
+D = at('dmf_true_log', 'linear') + at('dlf_true_log', 'linear');  S{3} = S{2} + D(:, 1:2);
 for m = [5 14]                                            % laps
     k = 1:m * n;  h = @(v) sum(v(k, 1:2) .* w(k), 1);
     for j = 1:3, H = h(S{j}) ./ h(c);  q.H = [q.H, abs(H), -1e3 * angle(H) / sg]; end   % gain x y, lag x y [ms]
