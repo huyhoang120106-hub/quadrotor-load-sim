@@ -10,6 +10,8 @@ function n25_mbp_why(grp, shard, nsh, only)
 %           acceleration in the force ahead ('cmd nd'); meas 290 ms with the two wrong parameters.
 %  Group 3: circle, constant wind of 5 m/s, no noise: MOBADC-W (no model, no prediction) with the gains of the position law
 %           times 1, 1.1, 1.2 and 1.25.
+%  Group 4: hover, 43 segments: the observer holds the pendulum frequency of a cable 20 % too long ('oL'): PA, PAW, and MBP with the
+%           same wrong length in the model (cmd, meas).
 %  Output as in n24_mbp.m; results/n25/.
 %  Writes results/n25/ after every flight and resumes from it.
 J = cell(0, 4);                                          % wind, condition, controller, horizon of the model force [ms]
@@ -23,8 +25,11 @@ elseif grp == 2
 elseif grp == 3
     for c = {'W 1', 'W 1.1', 'W 1.2', 'W 1.25'}, J = [J; {'const 5', 'Test 4', c{1}, 0}]; end %#ok<AGROW>
     J = J(shard:nsh:end, :);
+elseif grp == 4
+    s = lines_of('s40hover.txt');  assert(numel(s) == 43, 'n25: segment list.');
+    for f = s(shard:nsh:end)', for c = {'PA oL', 'PAW oL', 'cmd oL', 'meas oL'}, J = [J; {f{1}, 'Hover', c{1}, 0}]; end, end %#ok<AGROW>
 else
-    error('n25: group 1..3.');
+    error('n25: group 1..4.');
 end
 if nargin > 3, J = J(1:min(only, size(J, 1)), :); end
 out = fullfile(repo_root(), 'results', 'n25');
@@ -38,9 +43,9 @@ for k = 1:size(J, 1)
     r = fly(J{k, :});  res{k} = r;
     save(fn, 'J', 'res', 'grp', 'shard', 'nsh');
     nm = J{k, 1};  if strncmp(nm, 'wind_', 5), nm = nm(6:end-4); end
-    fprintf('N25 | %d | %s | %-6s | %-6s | %3d | err %.6f | dF %.4f | F %.4f | end %.1f | tau %.2f %.5f %.5f | %s (%.0f s)\n', ...
+    fprintf('N25 | %d | %s | %-6s | %-7s | %3d | err %.6f | dF %.4f | F %.4f | end %.1f | tau %.2f %.5f %.5f | %s (%.0f s)\n', ...
         grp, nm, J{k, 2:4}, r.err, r.dF, r.F, r.tend, r.tau, r.flag, toc(tc));
-    fprintf('N25w | %s | %-6s | %-6s | %3d | dF%s | e%s | cl%s\n', nm, J{k, 2:4}, sprintf(' %.4f', r.wd), ...
+    fprintf('N25w | %s | %-6s | %-7s | %3d | dF%s | e%s | cl%s\n', nm, J{k, 2:4}, sprintf(' %.4f', r.wd), ...
         sprintf(' %.2f', 1000 * r.we), sprintf(' %.3f', r.wc));
 end
 end
@@ -56,13 +61,19 @@ if circle
 else
     evalc('evalin(''base'', ''init_MOBADC_params'')');
     C = op_set('Hover');
-    im = {'DoWAxis', im_oracle_axis(C.traj_type, C.traj_par, C.w_traj, 1.0)};  tau = 0;
+    Lo = 1.0;  if strcmp(v{2}, 'oL'), Lo = 1.2; end        % cable length behind the frequency of the observer
+    im = {'DoWAxis', im_oracle_axis(C.traj_type, C.traj_par, C.w_traj, Lo)};  tau = 0;
 end
 col = 'g_psens';  m3 = {'P2M3', true, 'P2M3TauMs', tm, 'P2M3Acc', v{1}};
 switch v{2}
     case 'L',  x = [x, {'P2PredScale', [1.2 1 1 1]}];                             % [length, mass, drag, wind feed-forward]
     case 'm',  x = [x, {'P2PredScale', [1 1.2 1 1]}];
     case 'nd', mask(15) = 0;                                                      % Gam_t(1, 2) of p2_m3_prm
+    case 'oL'
+        if strcmp(v{1}, 'PA'), m3 = {};
+        elseif strcmp(v{1}, 'PAW'), m3 = {};  x = [x, {'P2PredScale', [1 1 1 1.5]}];
+        else, x = [x, {'P2PredScale', [1.2 1 1 1]}];
+        end
     otherwise, gain = str2double(v{2});  col = 'g_sens';  m3 = {};
 end
 tap_model(mask, gain);
