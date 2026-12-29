@@ -3,7 +3,7 @@ name: open-loop pendulum model, horizon and wrong parameters (N25)
 # Development segments only (rerun/s40.txt, rerun/s40hover.txt); no held-out day is used. Manual start:
 #   gh workflow run n25.yml                 all three groups, 336 flights, 17 jobs
 #   gh workflow run n25.yml -f only=1       test, with a list of jobs
-# File: rerun/n25_mbp.m. Values printed in the logs and kept as artifacts.
+# File: rerun/n25_mbp_why.m. Values printed in the logs and kept as artifacts.
 
 on:
   workflow_dispatch:
@@ -87,7 +87,7 @@ jobs:
           name: wind-s40x
       - uses: matlab-actions/run-command@v2
         with:
-          command: setup_path; addpath('rerun'); n25_mbp(${{ matrix.job.g }}, ${{ matrix.job.s }}, ${{ matrix.job.n }}, ${{ inputs.only }})
+          command: setup_path; addpath('rerun'); n25_mbp_why(${{ matrix.job.g }}, ${{ matrix.job.s }}, ${{ matrix.job.n }}, ${{ inputs.only }})
       - uses: actions/upload-artifact@v4
         if: always()
         with:
