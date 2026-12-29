@@ -1,7 +1,7 @@
 name: horizon and drag ratio from on-board signals (N29)
 
 # Development segments only (rerun/s40.txt); no held-out day is used. Manual start:
-#   gh workflow run n29.yml                 all 1486 flights, 44 jobs
+#   gh workflow run n29.yml                 all 1686 flights, 44 jobs
 #   gh workflow run n29.yml -f only=1 -f jobs='[{"p":1,"s":1,"n":6},{"p":4,"s":1,"n":1}]'      test
 # File: rerun/n29_onboard.m. Values printed in the logs and kept as artifacts.
 

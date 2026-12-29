@@ -6,8 +6,9 @@ function n29_onboard(g, shard, nsh, only)
 %   n29_onboard(1, 1, 8, 1)    % the first segment only (test)
 %
 %  Circle (PAW: wind feed-forward times 1.5, sensor noise). For every segment five flights at the horizons 0, 150, middle - 30,
-%  middle and middle + 30 ms, then two more at the horizons that the first ones give by themselves:
-%     two(0,150)  from the flights at 0 and 150 ms,   two(0,mid)  from the flights at 0 and at the middle.
+%  middle and middle + 30 ms, then more at the horizons that the first ones give by themselves:
+%     two(0,150)  from the flights at 0 and 150 ms,   two(0,mid)  from the flights at 0 and at the middle,
+%  and an eighth at  three  = the horizon from the flights at 0 and at two(0,150), which needs no computed horizon at all.
 %  Rule: with P = component of the position along exp(i sigma t) divided by that of the reference (mean over whole laps),
 %  1/P = a + b exp(i sigma tau) in the linear loop. Two flights give a and b, and the horizon is the one with the smallest
 %  |1 - 1/(a + b exp(i sigma tau))| between 0 and 700 ms. Five laps of the first flight and the next five laps of the second one
@@ -16,7 +17,8 @@ function n29_onboard(g, shard, nsh, only)
 %  the first five and over all 14 laps: 'att' commanded total thrust times measured tilt, 'true' thrust of the motors times
 %  tilt, 'acc' vehicle mass times acceleration, which is 'true' plus the forces of payload and wind.
 %  Hover: Khat = 0, plant with 0.5; the measured roll and pitch carry a constant error of 1 deg in a direction that changes
-%  from segment to segment, flown with both signs, which is what a turn of the vehicle by 180 deg does to it.
+%  from segment to segment, flown with both signs, which is what a turn of the vehicle by 180 deg does to it. The controller
+%  receives the wrong attitude and the position observer the thrust turned by the same error.
 C = [ 0.25 1.0 487
       0.50 1.0 290
       0.65 1.0 240
@@ -29,7 +31,7 @@ if nargin > 3, s = s(1:min(only, numel(s))); end
 out = fullfile(repo_root(), 'results', 'n29');
 if ~exist(out, 'dir'), mkdir(out); end
 fn = fullfile(out, sprintf('n29_g%d_%02d.mat', g, shard));
-D = cell(numel(s), 7);
+D = cell(numel(s), 8);
 if exist(fn, 'file') == 2, Z = load(fn); D = Z.D; end
 for i = 1:numel(s)
     nm = s{i}(6:end-4);
@@ -45,10 +47,11 @@ for i = 1:numel(s)
         end
         continue
     end
-    mid = C(g, 3);  tau = [0 150 mid-30 mid mid+30 NaN NaN];
-    for k = 1:7
+    mid = C(g, 3);  tau = [0 150 mid-30 mid mid+30 NaN NaN NaN];
+    for k = 1:8
         if k == 6, tau(k) = two(D{i, 1}, D{i, 2}, 0, 150); end
         if k == 7, tau(k) = two(D{i, 1}, D{i, 4}, 0, mid); end
+        if k == 8, tau(k) = two(D{i, 1}, D{i, 6}, 0, D{i, 6}.tau); end
         if ~isempty(D{i, k}), continue; end
         tc = tic;
         if isnan(tau(k)), q = struct('flag', 'no horizon', 'err', NaN, 'P', nan(1, 14), 'e', nan(1, 14), 'H', []);
@@ -66,7 +69,7 @@ function t = two(A, B, ta, tb)
 %TWO  Horizon [ms] from two flights: laps 1 to 5 of the first and 6 to 10 of the second.
 sg = 1.575;  t = NaN;
 ya = 1 / mean(A.P(1:5));  yb = 1 / mean(B.P(6:10));
-if ~isfinite(ya) || ~isfinite(yb), return; end
+if ~isfinite(ya) || ~isfinite(yb) || tb == ta, return; end
 E = @(ms) exp(1i * sg * ms / 1000);
 b = (yb - ya) / (E(tb) - E(ta));  a = ya - b * E(ta);
 T = 0:700;  [~, j] = min(abs(1 - 1 ./ (a + b * E(T))));
@@ -138,8 +141,11 @@ v = interp1(u, w.v(i, :), t, how, 'extrap');
 end
 
 function bias(b)
-%BIAS  In memory only: a constant error [rad] of the attitude that the controller receives.
+%BIAS  In memory only: a constant error [rad] of roll and pitch, in the attitude that the controller receives and in the thrust
+%      vector that the position observer receives. Zero error: both signals are unchanged.
+c = cos(b);  s = sin(b);
 assignin('base', 'n29_att_bias', b);
+assignin('base', 'n29_att_R', [c(2) 0 s(2); 0 1 0; -s(2) 0 c(2)] * [1 0 0; 0 c(1) -s(1); 0 s(1) c(1)]);
 mdl = 'baseline1';
 if ~bdIsLoaded(mdl), load_system(mdl); end
 o = find_system(mdl, 'LookUnderMasks', 'all', 'Variants', 'AllVariants', 'Name', 'V_eta_d');
@@ -149,4 +155,8 @@ if getSimulinkBlockHandle([ch '/N29_b']) > 0, return; end
 delete_line(ch, 'V_eta_d/1', 'o_eta_c/1');
 add_block('simulink/Math Operations/Bias', [ch '/N29_b'], 'Bias', 'n29_att_bias');
 add_line(ch, 'V_eta_d/1', 'N29_b/1');  add_line(ch, 'N29_b/1', 'o_eta_c/1');
+po = [mdl '/Position_Observers'];
+delete_line(po, 'F_F_act/1', 'DO_12/4');
+add_block('simulink/Math Operations/Gain', [po '/N29_R'], 'Gain', 'n29_att_R', 'Multiplication', 'Matrix(K*u)');
+add_line(po, 'F_F_act/1', 'N29_R/1');  add_line(po, 'N29_R/1', 'DO_12/4');
 end
