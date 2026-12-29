@@ -1,0 +1,54 @@
+name: stability at the middle horizons, and one larger gust (N27)
+
+# No wind data needed: constant wind, no noise. Manual start with a JSON list of jobs, for example
+#   [{"g":1,"s":1,"n":10}]          empty = all 24 jobs
+# File: rerun/n27_stability.m. Values printed in the logs and kept as artifacts.
+
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: 'JSON list of {g: group 1 or 2, s: shard, n: number of shards}; empty = all'
+        default: ''
+      only:
+        description: 'number of cases per job (999 = all)'
+        default: '999'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  list:
+    runs-on: ubuntu-22.04
+    outputs:
+      jobs: ${{ steps.list.outputs.jobs }}
+    steps:
+      - id: list
+        run: |
+          j='${{ inputs.jobs }}'
+          if [ -z "$j" ]; then j=$(python3 -c 'import json; print(json.dumps([dict(g=g, s=s, n=n) for g, n in ((1, 10), (2, 14)) for s in range(1, n + 1)]))'); fi
+          echo "jobs=$j" >> "$GITHUB_OUTPUT"
+  run:
+    needs: list
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        j: ${{ fromJSON(needs.list.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2022b
+          products: Simulink
+          cache: true
+      - uses: matlab-actions/run-command@v2
+        with:
+          command: setup_path; addpath('rerun'); n27_stability(${{ matrix.j.g }}, ${{ matrix.j.s }}, ${{ matrix.j.n }}, ${{ inputs.only }})
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n27-${{ matrix.j.g }}-${{ matrix.j.s }}
+          path: results/n27/
