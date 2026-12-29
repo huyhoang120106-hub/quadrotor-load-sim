@@ -1,0 +1,45 @@
+name: second set of development segments of the circle (N31)
+
+# rerun/n31_list.m: one more segment per day, none of them in s40.txt. The 134 segments of the set are kept in the cache for n31.yml.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2022b
+          products: Simulink
+          cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: python packages
+        run: |
+          python -m pip install numpy scipy
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: export the segments from NREL M5
+        run: |
+          set -euo pipefail
+          mkdir -p m5/dev m5/explore seg
+          tr -d '\r' < rerun/m5_dev_urls.txt | xargs -P 8 -n 1 sh -c 'curl -fsS --retry 5 --retry-delay 10 --max-time 900 -o "m5/dev/$(basename "$0")" "$0"'
+          [ "$(ls m5/dev/*.mat | wc -l)" -eq 260 ]
+          tr -d '\r' < rerun/m5_explore_files.txt | while read -r f; do [ -z "$f" ] || ln "m5/dev/$f" "m5/explore/$f"; done
+          python python/export_wind_sim.py --real-dir m5/dev     --real-split dev --real-max 10000 --ckpt w4_frozen_20hz_t150_train2345_s0 --out wind_real_t150.mat > /dev/null &
+          a=$!
+          python python/export_wind_sim.py --real-dir m5/explore --real-split dev --real-max 10000 --ckpt w4_frozen_20hz_t150_train2345_s0 --out wind_expl_t150.mat > /dev/null
+          wait $a
+      - uses: matlab-actions/run-command@v2
+        with:
+          command: setup_path; addpath('rerun'); n31_list
+      - uses: actions/cache/save@v4
+        with:
+          path: seg134
+          key: seg134-${{ hashFiles('rerun/m5_*.txt', 'python/**/*.py') }}

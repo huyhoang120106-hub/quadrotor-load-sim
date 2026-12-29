@@ -1,0 +1,62 @@
+name: horizon set in three steps, with the tilt limit (N31)
+
+# File: rerun/n31_tuning.m. Values printed in the logs and kept as artifacts.
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: "s40 (flights 1 and 2) or s42 (all six flights)"
+        default: "s42"
+      jobs:
+        description: 'JSON list of {"p": condition 1..10, "s": shard, "n": shards}; empty = all'
+        default: ""
+      only:
+        description: "number of segments per job (test runs)"
+        default: "1000"
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    runs-on: ubuntu-22.04
+    outputs:
+      jobs: ${{ steps.list.outputs.jobs }}
+    steps:
+      - name: list of jobs
+        id: list
+        run: |
+          j='${{ inputs.jobs }}'
+          if [ -z "$j" ]; then j=$(python3 -c 'import json; print(json.dumps([dict(p=p, s=s, n=4) for p in range(1, 11) for s in range(1, 5)]))'); fi
+          echo "jobs=$j" >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: list
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.list.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2022b
+          products: Simulink
+          cache: true
+      - name: segments kept by n31_list.yml
+        uses: actions/cache/restore@v4
+        with:
+          path: seg134
+          key: seg134-${{ hashFiles('rerun/m5_*.txt', 'python/**/*.py') }}
+          fail-on-cache-miss: true
+      - run: mv seg134/*.mat .
+      - uses: matlab-actions/run-command@v2
+        with:
+          command: setup_path; addpath('rerun'); n31_tuning('${{ inputs.set }}', ${{ matrix.job.p }}, ${{ matrix.job.s }}, ${{ matrix.job.n }}, ${{ inputs.only }})
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n31-${{ inputs.set }}-${{ matrix.job.p }}-${{ matrix.job.s }}
+          path: results/n31/
