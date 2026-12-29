@@ -2,7 +2,7 @@ function n31_tuning(set, g, shard, nsh, only)
 %N31_TUNING  As n30_tuning, with the time at the tilt limit of flights 1 and 2. Development segments only.
 %
 %   n31_tuning('s40', 1, 3, 4)       % condition 1..10, shard 3 of 4 of the segments of s40.txt: flights 1 and 2 only
-%   n31_tuning('s42', 1, 1, 4, 1)    % segments of s42.txt, all six flights; the first segment only (test)
+%   n31_tuning('s36', 1, 1, 4, 1)    % segments of s36.txt, all six flights; the first segment only (test)
 %
 %  PAW (wind feed-forward times 1.5), sensor noise, circle. Flights per segment:
 %   1  no prediction. Step 1: gain and lag of the force path of each axis at sigma (commanded thrust times measured tilt over the

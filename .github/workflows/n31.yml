@@ -5,8 +5,8 @@ on:
   workflow_dispatch:
     inputs:
       set:
-        description: "s40 (flights 1 and 2) or s42 (all six flights)"
-        default: "s42"
+        description: "s40 (flights 1 and 2) or s36 (all six flights)"
+        default: "s36"
       jobs:
         description: 'JSON list of {"p": condition 1..10, "s": shard, "n": shards}; empty = all'
         default: ""
