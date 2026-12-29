@@ -141,8 +141,8 @@ function bias(b)
 assignin('base', 'n29_att_bias', b);
 mdl = 'baseline1';
 if ~bdIsLoaded(mdl), load_system(mdl); end
-o = find_system(mdl, 'LookUnderMasks', 'all', 'Name', 'o_eta_c');
-assert(numel(o) == 1, 'n29: port of the attitude.');
+o = find_system(mdl, 'LookUnderMasks', 'all', 'Variants', 'AllVariants', 'Name', 'V_eta_d');
+assert(numel(o) == 1, 'n29: attitude signal.');
 ch = get_param(o{1}, 'Parent');
 if getSimulinkBlockHandle([ch '/N29_b']) > 0, return; end
 delete_line(ch, 'V_eta_d/1', 'o_eta_c/1');
