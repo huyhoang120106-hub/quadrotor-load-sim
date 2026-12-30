@@ -11,6 +11,7 @@ function n23_spikes(g, shard, nsh, only)
 %   n23_spikes(6, 1, 1)        % hover, constant wind, no noise: moment command multiplied by N <= 1
 %   n23_spikes(7, 1, 8)        % 'var long' with the outlier check: threshold 2 and 4 m/s, window 11 and 31 samples (PAW only)
 %   n23_spikes(8, 1, 2)        % group 6 again, wind feed-forward on from the start instead of from 30 s, finer steps of N
+%   n23_spikes(9, 1, 20)       % payloads of 0.25 and 0.65 kg: nominal sensor and spikes of 1 to 5 samples with a varying link, without and with the check
 %   n23_spikes(1, 1, 6, 2)     % the first 2 flights only (test)
 %
 %  The limit |tau| <= 0.5 N.m of the moment command is a constant of the block Motor_Allocation; it is changed in memory only.
@@ -21,9 +22,9 @@ function n23_spikes(g, shard, nsh, only)
 here = fullfile(repo_root(), 'rerun');
 c40 = lines_of(fullfile(here, 's40.txt'));  h43 = lines_of(fullfile(here, 's40hover.txt'));
 assert(numel(c40) == 40 && numel(h43) == 43, 'n23: segment lists.');
-J = struct('file', {}, 'cond', {}, 'col', {}, 'sens', {}, 'med', {}, 'lim', {}, 'gain', {}, 'motors', {}, 'stop', {});
+J = struct('file', {}, 'cond', {}, 'col', {}, 'sens', {}, 'med', {}, 'lim', {}, 'gain', {}, 'motors', {}, 'stop', {}, 'mp', {});  MP = 0.5;
     function add(file, cond, col, sens, med, lim, gain, motors, stop)
-        J(end + 1) = struct('file', file, 'cond', cond, 'col', col, 'sens', sens, 'med', med, 'lim', lim, 'gain', gain, 'motors', motors, 'stop', stop);
+        J(end + 1) = struct('file', file, 'cond', cond, 'col', col, 'sens', sens, 'med', med, 'lim', lim, 'gain', gain, 'motors', motors, 'stop', stop, 'mp', MP);
     end
 P = {'PA', 'PAW'};  BIG = 1000;
 switch g
@@ -58,6 +59,15 @@ switch g
                 for k = 4:7, add(a{i}, d{1}, 'PAW', 'var long', k, 0.5, 1, [], 200); end
             end
         end
+    case 9
+        a = unique([c40; h43]);
+        S = {'nominal', 0; 'nominal', 3; 'var long', 0; 'var long', 3};
+        for i = shard:nsh:numel(a)
+            for d = {'Test 4', 'Hover'}
+                if strcmp(d{1}, 'Test 4') && ~any(strcmp(c40, a{i})) || strcmp(d{1}, 'Hover') && ~any(strcmp(h43, a{i})), continue; end
+                for w = [0.25 0.65], MP = w; for k = 1:4, add(a{i}, d{1}, 'PAW', S{k, :}, 0.5, 1, [], 200); end, end
+            end
+        end
     case 4
         a = lines_of(fullfile(here, 'n22_extra.txt'));
         for i = 1:numel(a), for d = {'Test 4', 'Hover'}, for p = P, add(a{i}, d{1}, p{1}, 'nominal', 3, 0.5, 1, [], 200); end, end, end
@@ -87,6 +97,7 @@ for k = 1:n
     done(k) = true;
     save(fn, 'J', 'V', 'A', 'T45', 'F', 'C', 'done', 'g', 'shard', 'nsh');
     m = 'on';  if ~isempty(c.motors), m = 'off'; end
+    if g == 9, fprintf('payload %.2f kg | ', c.mp); end
     fprintf('N23 | %d | %s | %-6s | %-3s | %s | med %d | limit %g | gain %.2f | motor limits %s | %.6f | tilt %.2f | t45 %.3f | end %.3f | %s | (%.0f s)\n', g, ...
         strrep(strrep(c.file, 'wind_', ''), '.mat', ''), c.cond, c.col, c.sens, c.med, c.lim, c.gain, m, V(k), A(k), T45(k), e, F{k}, toc(tc));
 end
@@ -105,10 +116,10 @@ if strcmp(c.cond, 'Hover')
     C = op_set('Hover');
     im = {'DoWAxis', im_oracle_axis(C.traj_type, C.traj_par, C.w_traj, 1.0)};  tau = 0;
 else
-    im = {'DoHarm', [0 1]};  tau = 0.29;
+    im = {'DoHarm', [0 1]};  tau = 0.29;  if c.mp == 0.25, tau = 0.487; elseif c.mp == 0.65, tau = 0.24; end
 end
 [R, M] = pa_configs(f, 'Grid', true, 'PlantModel', 'p2', 'SensorDelayMs', 50, 'PayloadModel', 1, 'PayloadWind', 0.5, ...
-    'OnDiverge', 'flag', 'Quiet', true, 'PredDelay', true, 'Only', {'g_psens'}, 'Cond', c.cond, 'L', 1.0, 'MP', 0.5, ...
+    'OnDiverge', 'flag', 'Quiet', true, 'PredDelay', true, 'Only', {'g_psens'}, 'Cond', c.cond, 'L', 1.0, 'MP', c.mp, ...
     im{:}, 'TauPred', tau, 'TauPrev', 0, 'Stop', c.stop, 'KeepLog', {'eta_log'}, x{:});
 try, Simulink.sdi.clear; catch, end
 m = M.g_psens;  v = NaN;  flag = '';  tilt = NaN;  t45 = NaN;  last = NaN;  C = [];
