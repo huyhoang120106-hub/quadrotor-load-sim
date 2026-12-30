@@ -1,0 +1,44 @@
+name: accelerometer bias on three periodic trajectories (N36)
+
+# File: rerun/n36_bias.m. Development segments only (rerun/s40.txt), taken from the artifact wind-s40 of a run of n10.yml. Values printed in the logs.
+on:
+  workflow_dispatch:
+    inputs:
+      seg_run:
+        description: "run of n10.yml with the artifact wind-s40"
+        required: true
+      shards:
+        description: "JSON list of shards (of 20)"
+        default: "[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]"
+      only:
+        description: "number of segments per job (test runs)"
+        default: ""
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        s: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        timeout-minutes: 15
+        with:
+          release: R2022b
+          products: Simulink
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: wind-s40
+          run-id: ${{ inputs.seg_run }}
+          github-token: ${{ github.token }}
+      - uses: matlab-actions/run-command@v2
+        with:
+          command: setup_path; addpath('rerun'); a = {${{ inputs.only }}}; n36_bias(${{ matrix.s }}, 20, a{:})
