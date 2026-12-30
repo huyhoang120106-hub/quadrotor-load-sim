@@ -1,0 +1,44 @@
+name: switching on the stored parameters (N35)
+
+# Files: rerun/n35_switch_on.m, rerun/n34_values.txt (values of run 52776845301). Development segments only: the 600 s records that a run of n32.yml has exported. Values printed in the logs.
+on:
+  workflow_dispatch:
+    inputs:
+      seg_run:
+        description: "run of n32.yml with the artifact wind-n32"
+        required: true
+      shards:
+        description: "JSON list of shards"
+        default: "[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]"
+      only:
+        description: "number of records per job (test runs)"
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  run:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        s: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2022b
+          products: Simulink
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: wind-n32
+          path: seg600
+          run-id: ${{ inputs.seg_run }}
+          github-token: ${{ github.token }}
+      - uses: matlab-actions/run-command@v2
+        with:
+          command: setup_path; addpath('rerun'); a = {${{ inputs.only }}}; n35_switch_on(${{ matrix.s }}, 15, a{:})
