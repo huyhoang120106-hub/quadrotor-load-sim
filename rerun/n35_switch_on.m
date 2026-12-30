@@ -1,25 +1,29 @@
-function n35_switch_on(shard, nsh, only)
+function n35_switch_on(shard, nsh, runs, only)
 %N35_SWITCH_ON  How the stored values of N34 are switched on at the next flight: at once, or the horizon raised when the observer has settled.
 %
-%   n35_switch_on(1, 15)       % shard 1 of 15 of rerun/n34_values.txt (number in s36.txt, record of the later flight, Kh, horizon [ms])
+%   n35_switch_on(1, 15, 1:4)       % shard 1 of 15 of rerun/n34_values.txt (number in s36.txt, record of the later flight, Kh, horizon [ms])
+%   n35_switch_on(1, 15, [2 5 6])
 %
-%  Circle, 0.50 kg, 1.0 m, 300 s, the attitude error of the record as in N34. The wind feed-forward of the model is switched on at 30 s.
+%  Circle, 0.50 kg, 1.0 m, 300 s, the attitude error of the record as in N34. At 30 s the model changes in one step from the wind force
+%  of its observer to the measured wind feed-forward.
 %  Runs: 1 neither parameter; 2 Kh and horizon from the start; 3 Kh from the start, horizon raised from 0 between 110 and 120 s;
-%  4 as 3, between 60 and 70 s.  Printed: largest deviation [mm] over 30-50, 50-110, 110-200, 200-300 s, its time over 30-300 s, mean
+%  4 as 3, between 60 and 70 s; 5 as 1 and 6 as 2, but the change from the observer to the feed-forward faded over 30 to 40 s.
+%  Printed: largest deviation [mm] over 30-50, 50-110, 110-200, 200-300 s, its time over 30-300 s, mean
 %  error over 200-300 s [mm], largest cable angle [deg] and time at the tilt limit [s] from 30 s.
 c = struct('sg', 1.575, 'mp', 0.50, 'L', 1.0);
 z = textscan(fileread(fullfile(repo_root(), 'rerun', 'n34_values.txt')), '%f %s %f %f');
 assert(numel(z{1}) == 30, 'n35: values.');
 I = shard:nsh:30;
-if nargin > 2, I = I(1:min(only, numel(I))); end
-insert_tau();  insert_yaw();
+if nargin > 3, I = I(1:min(only, numel(I))); end
+insert_tau();  insert_yaw();  insert_fade();
 for k = I
     a = 2 * pi * mod(0.6180339887 * z{1}(k), 1);  c.b = pi / 180 * [cos(a); sin(a); 0];
     f = fullfile('seg600', ['wind_' z{2}{k} '.mat']);  Kh = z{3}(k);  h = z{4}(k);
     d = load(f);  w = d.w_true;  t = (0:size(w, 1) - 1)' * 0.05;  v = sqrt(sum(w(:, 1:2).^2, 2));
     fprintf('N35 W | %s | mean %.2f largest %.2f |\n', z{2}{k}, mean(v(t >= 200 & t < 300)), max(v(t >= 30 & t < 300)));
-    S = {[0 0], [0 h], [0 0; 110 0; 120 h], [0 0; 60 0; 70 h]};  K = [0 Kh Kh Kh];
-    for j = 1:4
+    S = {[0 0], [0 h], [0 0; 110 0; 120 h], [0 0; 60 0; 70 h], [0 0], [0 h]};  K = [0 Kh Kh Kh 0 Kh];
+    for j = runs
+        if j < 5, assignin('base', 'n35_a', [0 1; 700 1]); else, assignin('base', 'n35_a', [0 0; 30 0; 40 1; 700 1]); end
         q = fly(f, c, S{j}, K(j), 300, false);
         if ~isempty(q.flag), fprintf('N35 F | %s | %d | %s |\n', z{2}{k}, j, q.flag);  continue; end
         o = zeros(1, 4);  E = [30 50 110 200 300];
@@ -119,4 +123,19 @@ add_block('simulink/Sources/From Workspace', [po '/N34_R'], 'VariableName', 'n34
     'OutputAfterFinalValue', 'Holding final value');
 add_block('simulink/Math Operations/Product', [po '/N34_x'], 'Inputs', '**', 'Multiplication', 'Matrix(*)');
 add_line(po, 'N34_R/1', 'N34_x/1');  add_line(po, 'F_F_act/1', 'N34_x/2');  add_line(po, 'N34_x/1', 'DO_12/4');
+end
+
+function insert_fade()
+%INSERT_FADE  In memory only: wind force = observer + n35_a (feed-forward - observer) after the switch of the model; n35_a = 1: unchanged.
+assignin('base', 'n35_a', [0 1; 700 1]);
+po = 'baseline1/Position_Observers';
+delete_line(po, 'WD_Switch/1', 'P2_CMPW_Sel/1');
+add_block('simulink/Sources/From Workspace', [po '/N35_a'], 'VariableName', 'n35_a', 'SampleTime', '0', 'Interpolate', 'on', ...
+    'OutputAfterFinalValue', 'Holding final value', 'ZeroCross', 'off');
+add_block('simulink/Math Operations/Sum', [po '/N35_d'], 'Inputs', '+-');
+add_block('simulink/Math Operations/Product', [po '/N35_p'], 'Inputs', '2');
+add_block('simulink/Math Operations/Sum', [po '/N35_o'], 'Inputs', '++');
+add_line(po, 'WD_Switch/1', 'N35_d/1');  add_line(po, 'ESO_Out/1', 'N35_d/2');
+add_line(po, 'N35_a/1', 'N35_p/1');      add_line(po, 'N35_d/1', 'N35_p/2');
+add_line(po, 'ESO_Out/1', 'N35_o/1');    add_line(po, 'N35_p/1', 'N35_o/2');  add_line(po, 'N35_o/1', 'P2_CMPW_Sel/1');
 end

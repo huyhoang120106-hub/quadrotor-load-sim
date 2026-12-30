@@ -10,6 +10,9 @@ on:
       shards:
         description: "JSON list of shards"
         default: "[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]"
+      runs:
+        description: "runs of the script, as a MATLAB vector"
+        default: "[2 5 6]"
       only:
         description: "number of records per job (test runs)"
         default: ""
@@ -41,4 +44,4 @@ jobs:
           github-token: ${{ github.token }}
       - uses: matlab-actions/run-command@v2
         with:
-          command: setup_path; addpath('rerun'); a = {${{ inputs.only }}}; n35_switch_on(${{ matrix.s }}, 15, a{:})
+          command: setup_path; addpath('rerun'); a = {${{ inputs.only }}}; n35_switch_on(${{ matrix.s }}, 15, ${{ inputs.runs }}, a{:})
