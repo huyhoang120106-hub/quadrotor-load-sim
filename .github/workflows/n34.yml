@@ -1,0 +1,44 @@
+name: both parameters set on the vehicle, one payload (N34)
+
+# File: rerun/n34_one_payload.m. Development segments only: the 600 s records that a run of n32.yml has exported. Values printed in the logs.
+on:
+  workflow_dispatch:
+    inputs:
+      seg_run:
+        description: "run of n32.yml with the artifact wind-n32"
+        required: true
+      shards:
+        description: "JSON list of shards"
+        default: "[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31]"
+      only:
+        description: "number of records per job (test runs)"
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  run:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        s: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2022b
+          products: Simulink
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: wind-n32
+          path: seg600
+          run-id: ${{ inputs.seg_run }}
+          github-token: ${{ github.token }}
+      - uses: matlab-actions/run-command@v2
+        with:
+          command: setup_path; addpath('rerun'); a = {${{ inputs.only }}}; n34_one_payload(${{ matrix.s }}, 31, a{:})
