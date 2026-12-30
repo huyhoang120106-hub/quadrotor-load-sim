@@ -10,8 +10,12 @@ on:
       only:
         description: "number of segments per job (test runs)"
         default: "1000"
+      seg_run:
+        description: "id of an earlier run of this workflow whose segments are used again; empty = export them"
+        default: ""
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -23,13 +27,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
+        if: inputs.seg_run == ''
         with:
           python-version: "3.13"
       - name: python packages
+        if: inputs.seg_run == ''
         run: |
           python -m pip install numpy scipy
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: export the segments from NREL M5
+        if: inputs.seg_run == ''
         run: |
           set -euo pipefail
           mkdir -p m5/dev m5/explore seg
@@ -40,6 +47,13 @@ jobs:
           a=$!
           python python/export_wind_sim.py --real-dir m5/explore --real-split dev --real-max 10000 --ckpt w4_frozen_20hz_t150_train2345_s0 --out wind_expl_t150.mat > /dev/null
           wait $a
+      - uses: actions/download-artifact@v4
+        if: inputs.seg_run != ''
+        with:
+          name: seg-windy
+          path: .
+          run-id: ${{ inputs.seg_run }}
+          github-token: ${{ github.token }}
       - name: keep the segments of swindy.txt
         run: |
           mkdir -p keep
