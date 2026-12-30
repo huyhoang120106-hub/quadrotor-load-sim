@@ -1,0 +1,80 @@
+name: payload, speed and wind limit (N33)
+
+# File: rerun/n33_limit.m. Values printed in the logs.
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: 'JSON list of {"g": condition 1..12, "s": shard, "n": shards}; empty = all'
+        default: ""
+      only:
+        description: "number of segments per job (test runs)"
+        default: "1000"
+
+permissions:
+  contents: read
+
+jobs:
+  wind:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    outputs:
+      jobs: ${{ steps.list.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: python packages
+        run: |
+          python -m pip install numpy scipy
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: export the segments from NREL M5
+        run: |
+          set -euo pipefail
+          mkdir -p m5/dev m5/explore seg
+          tr -d '\r' < rerun/m5_dev_urls.txt | xargs -P 8 -n 1 sh -c 'curl -fsS --retry 5 --retry-delay 10 --max-time 900 -o "m5/dev/$(basename "$0")" "$0"'
+          [ "$(ls m5/dev/*.mat | wc -l)" -eq 260 ]
+          tr -d '\r' < rerun/m5_explore_files.txt | while read -r f; do [ -z "$f" ] || ln "m5/dev/$f" "m5/explore/$f"; done
+          python python/export_wind_sim.py --real-dir m5/dev     --real-split dev --real-max 10000 --ckpt w4_frozen_20hz_t150_train2345_s0 --out wind_real_t150.mat > /dev/null &
+          a=$!
+          python python/export_wind_sim.py --real-dir m5/explore --real-split dev --real-max 10000 --ckpt w4_frozen_20hz_t150_train2345_s0 --out wind_expl_t150.mat > /dev/null
+          wait $a
+      - name: keep the segments of swindy.txt
+        run: |
+          mkdir -p keep
+          tr -d '\r' < rerun/swindy.txt | while read -r f; do [ -z "$f" ] || cp "$(find . -name "$f" -not -path './keep/*' | head -1)" keep/; done
+          [ "$(ls keep | wc -l)" -eq 46 ]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seg-windy
+          path: keep/
+      - name: list of jobs
+        id: list
+        run: |
+          j='${{ inputs.jobs }}'
+          if [ -z "$j" ]; then j=$(python3 -c 'import json; print(json.dumps([dict(g=g, s=s, n=n) for g in range(1, 13) for n in [4 if g < 10 else 1] for s in range(1, n + 1)]))'); fi
+          echo "jobs=$j" >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: wind
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.wind.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2022b
+          products: Simulink
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: seg-windy
+          path: .
+      - uses: matlab-actions/run-command@v2
+        with:
+          command: setup_path; addpath('rerun'); n33_limit(${{ matrix.job.g }}, ${{ matrix.job.s }}, ${{ matrix.job.n }}, ${{ inputs.only }})
