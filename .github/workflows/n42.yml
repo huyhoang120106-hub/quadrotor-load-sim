@@ -1,0 +1,42 @@
+name: gain of the disturbance observer (N42)
+
+# File: rerun/n42_observer_gain.m. Development segments only, taken from the artifact wind-s40 of a run of n10.yml. Values printed in the logs.
+on:
+  workflow_dispatch:
+    inputs:
+      calls:
+        description: 'JSON list of calls, e.g. ["n42_observer_gain(''hover'',1,10)", "n42_observer_gain(''decay'',1,8)"]'
+        required: true
+      s40_run:
+        description: "run of n10.yml with the artifact wind-s40"
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        call: ${{ fromJSON(inputs.calls) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        timeout-minutes: 15
+        with:
+          release: R2022b
+          products: Simulink
+          cache: true
+      - uses: actions/download-artifact@v4
+        if: ${{ !contains(matrix.call, 'decay') }}
+        with:
+          name: wind-s40
+          run-id: ${{ inputs.s40_run }}
+          github-token: ${{ github.token }}
+      - uses: matlab-actions/run-command@v2
+        with:
+          command: setup_path; addpath('rerun'); ${{ matrix.call }}
