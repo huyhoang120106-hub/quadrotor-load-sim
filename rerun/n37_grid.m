@@ -1,18 +1,21 @@
 function n37_grid(g, shard, nsh, only)
 %N37_GRID  The horizon from one formula (horizon_ms.m) at a fixed value, 40 development circle segments of s40.txt.
 %
-%   n37_grid(1, 1, 2)          % group 1..15 of the table below, shard 1 of 2
+%   n37_grid(1, 1, 2)          % group 1..22 of the table below, shard 1 of 2
 %   n37_grid(1, 1, 2, 1)       % the first segment only (test)
 %
 %  Groups 1 to 9: conditions whose other horizons are known (n18_forty, n20_speed, n21_middle); the value of the formula only.
 %  Groups 10 to 15: conditions that were never flown; no prediction and 0.8, 0.9, 1, 1.1 and 1.2 times the value of the formula.
+%  Groups 16 to 22: no prediction is flown elsewhere; the formula without the 1 + 0.5 on the wind feed-forward (PA-MOBADC), for the five
+%  configurations of n18_forty and the two speeds of n20_speed.
 %  The values belong to the force path of the model; table printed by the formula before the flights. Same call as n20_speed.
 C = [ 0.25 1.0 1.575 511;  0.30 1.0 1.575 442;  0.35 1.0 1.575 391;  0.40 1.0 1.575 351;  0.65 1.0 1.575 242
       0.50 0.5 1.575 332;  0.50 1.5 1.575 256;  0.50 1.0 1.0   474;  0.50 1.0 2.0   225
-      0.20 1.0 1.575 601;  0.80 1.0 1.575 210;  0.30 0.5 1.575 498;  0.65 1.5 1.575 213;  0.30 1.0 1.0   748;  0.65 1.0 2.0   190 ];                                                 % payload [kg], cable [m], speed [rad/s], horizon of the formula [ms]
+      0.20 1.0 1.575 601;  0.80 1.0 1.575 210;  0.30 0.5 1.575 498;  0.65 1.5 1.575 213;  0.30 1.0 1.0   748;  0.65 1.0 2.0   190
+      0.25 1.0 1.575 511;  0.50 1.0 1.575 294;  0.65 1.0 1.575 242;  0.50 0.5 1.575 332;  0.50 1.5 1.575 256;  0.50 1.0 1.0 474;  0.50 1.0 2.0 225 ];                                                 % payload [kg], cable [m], speed [rad/s], horizon of the formula [ms]
 c = C(g, :);
-J = c(4);  if g > 9, J = [0, round(c(4) * [0.8 0.9 1 1.1 1.2])]; end
-N = {'Test 4', 'Circle 1.0', 'Circle 2.0'};  cond = N{1 + (c(3) == 1) + 2 * (c(3) == 2)};
+J = c(4);  if g > 9 && g < 16, J = [0, round(c(4) * [0.8 0.9 1 1.1 1.2])]; end
+d = g < 16;  N = {'Test 4', 'Circle 1.0', 'Circle 2.0'};  cond = N{1 + (c(3) == 1) + 2 * (c(3) == 2)};
 s = strsplit(strtrim(strrep(fileread(fullfile(repo_root(), 'rerun', 's40.txt')), sprintf('\r'), '')), sprintf('\n'))';
 assert(numel(s) == 40, 'n37: segment list.');
 s = s(shard:nsh:end);
@@ -22,7 +25,7 @@ for i = 1:numel(s)
         tc = tic;
         [~, M] = pa_configs(s{i}, 'Grid', true, 'PlantModel', 'p2', 'SensorDelayMs', 50, 'PayloadModel', 1, ...
             'PayloadWind', 0.5, 'OnDiverge', 'flag', 'Quiet', true, 'PredDelay', true, 'Only', {'g_psens'}, ...
-            'Cond', cond, 'L', c(2), 'MP', c(1), 'DoHarm', [0 1], 'TauPred', J(k) / 1000, 'TauPrev', 0, 'Stop', 200, 'P2PredScale', [1 1 1 1.5]);
+            'Cond', cond, 'L', c(2), 'MP', c(1), 'DoHarm', [0 1], 'TauPred', J(k) / 1000, 'TauPrev', 0, 'Stop', 200, 'P2PredScale', [1 1 1 1 + 0.5 * d]);
         try, Simulink.sdi.clear; catch, end
         b = @(v) evalin('base', v);
         assert(b('tau_prev') == 0 && abs(b('tau_pred') - J(k) / 1000) < 1e-12, 'n37:horizon', 'the horizon was not set');
@@ -39,7 +42,7 @@ for i = 1:numel(s)
         elseif isfield(m, 'p2') && m.p2.num_flag,       f = 'num_flag';
         else, v = m.mean;
         end
-        fprintf('N37 G | %.2f | %.1f | %.3f | %s | pred %3d | %.6f | %s | (%.0f s)\n', c(1), c(2), c(3), s{i}(6:end-4), J(k), v, f, toc(tc));
+        fprintf('N37 G | %.2f | %.1f | %.3f | %s | drag %d | pred %3d | %.6f | %s | (%.0f s)\n', c(1), c(2), c(3), s{i}(6:end-4), d, J(k), v, f, toc(tc));
     end
 end
 end

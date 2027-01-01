@@ -8,6 +8,7 @@ function n27_stability(grp, shard, nsh, only)
 %  conditions, wind 0 and 5 m/s: W without prediction, PA and PAW at the middle of rule and exact balance, PAW at the balance.
 %  Group 2: nominal payload, constant wind 0 or 5 m/s plus one 1-cos gust along x at 60 s (1 or 4 s, peak 2 to 20 m/s) on the
 %  vehicle, the payload and the sensor; hover (horizon 0) and circle (290 ms). Difference from the flight without the gust.
+%  Group 3: as group 1 at the horizon of horizon_ms.m, also at the six new conditions of n37_grid.
 %  Controllers: MOB = MOBADC (g_base), W, PA, PAW as in n8_stability. Writes results/n27/ after every case and resumes from it.
 J = struct('cond', {}, 'mp', {}, 'L', {}, 'U', {}, 'ctrl', {}, 'tau', {}, 'stop', {}, 'win', {}, 'A', {}, 'D', {});
     function add(varargin), J(end+1) = cell2struct(varargin(:), fieldnames(J), 1); end
@@ -21,6 +22,15 @@ if grp == 1
         add(c{1:3}, U, 'W', 0, st, c{6}, 1, 1);         add(c{1:3}, U, 'PA', c{4}, st, c{6}, 1, 1);
         add(c{1:3}, U, 'PAW', c{4}, st, c{6}, 1, 1);    add(c{1:3}, U, 'PAW', c{5}, st, c{6}, 1, 1);
     end, end
+elseif grp == 3                                            % as group 1, at the horizon of horizon_ms.m (N37)
+    C = {'Test 4', 0.25, 1.0, 511;  'Test 4', 0.30, 1.0, 442;  'Test 4', 0.35, 1.0, 391;  'Test 4', 0.40, 1.0, 351
+         'Test 4', 0.50, 1.0, 294;  'Test 4', 0.65, 1.0, 242;  'Test 4', 0.50, 0.5, 332;  'Test 4', 0.50, 1.5, 256
+         'Circle 1.0', 0.50, 1.0, 474;  'Circle 2.0', 0.50, 1.0, 225;  'Test 4', 0.20, 1.0, 601;  'Test 4', 0.80, 1.0, 210
+         'Test 4', 0.30, 0.5, 498;  'Test 4', 0.65, 1.5, 213;  'Circle 1.0', 0.30, 1.0, 748;  'Circle 2.0', 0.65, 1.0, 190};
+    for i = 1:size(C, 1), for U = [0 5]
+        c = C(i, :);  st = 300;  w = 8;  if strcmp(c{1}, 'Circle 1.0'), st = 400; w = 4 * pi; elseif strcmp(c{1}, 'Circle 2.0'), w = 2 * pi; end
+        for q = {'W', 'PA', 'PAW'}, add(c{1:3}, U, q{1}, c{4} * ~strcmp(q{1}, 'W'), st, w, 1, 1); end
+    end, end
 elseif grp == 2
     for U = [0 5], for D = [1 4], for A = 2:2:20
         for c = {'MOB', 'W', 'PAW'}, add('Hover', 0.5, 1.0, U, c{1}, 0, 140, 0, A, D); end
@@ -31,7 +41,7 @@ elseif grp == 2
     assert(numel(u) == nsh, 'n27: 14 shards.');
     J = J(strcmp(k, u{shard}));
 end
-if grp == 1, J = J(shard:nsh:end); end
+if grp ~= 2, J = J(shard:nsh:end); end
 if nargin > 3, J = J(1:min(only, end)); end
 out = fullfile(repo_root(), 'results', 'n27');
 if ~exist(out, 'dir'), mkdir(out); end
@@ -41,7 +51,7 @@ if exist(fn, 'file') == 2, Z = load(fn); res = Z.res; ref = Z.ref; end
 for k = 1:numel(J)
     if ~isempty(res{k}), continue; end
     tc = tic;  c = J(k);
-    if grp == 1
+    if grp ~= 2
         r = struct('lambda', NaN, 'half', [NaN NaN], 'tw', [], 'rms', [], 'pre', NaN, 'err', NaN, 'flag', '');
         b = fly(c, 1);  a = fly(c, 0);
         r.flag = [b.flag, repmat([' ref:' a.flag], 1, ~isempty(a.flag))];  r.err = a.err;
