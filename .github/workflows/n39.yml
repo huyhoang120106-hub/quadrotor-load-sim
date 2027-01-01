@@ -1,0 +1,47 @@
+name: limit of the commanded tilt (N39)
+
+# File: rerun/n39_tilt_limit.m. Values printed in the logs. Segments: artifact seg-windy of an earlier run of n33.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: 'JSON list of shards'
+        default: "[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]"
+      nsh:
+        description: "number of shards"
+        default: "23"
+      only:
+        description: "number of segments per job (test runs)"
+        default: "1000"
+      seg_run:
+        description: "id of the run that holds the segments"
+        default: "52730494313"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        s: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2022b
+          products: Simulink
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: seg-windy
+          path: .
+          run-id: ${{ inputs.seg_run }}
+          github-token: ${{ github.token }}
+      - uses: matlab-actions/run-command@v2
+        with:
+          command: setup_path; addpath('rerun'); n39_tilt_limit(${{ matrix.s }}, ${{ inputs.nsh }}, ${{ inputs.only }})
