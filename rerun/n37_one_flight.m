@@ -1,7 +1,7 @@
 function n37_one_flight(set, g, shard, nsh, only)
 %N37_ONE_FLIGHT  n32_one_flight with the single formula of horizon_ms.m: once with calculated, once with measured coefficients.
 %
-%   n37_one_flight('s40', 1, 1, 8)       % condition 1..5, shard 1 of 8 of the 600 s records of s40.txt or s36.txt (in seg600/)
+%   n37_one_flight('s40', 1, 1, 8)       % condition 1..6, shard 1 of 8 of the 600 s records of s40.txt or s36.txt (in seg600/)
 %
 %  Differences from n32_one_flight: tau1 is the value of the formula for the measured force path, not a middle of two values; tau2 is the
 %  value of the same formula for the measured R/p(0) and R/p(tau1), without any limit. Errors, windows and runs are the same:
@@ -11,7 +11,8 @@ C = {'Test 4',     1.575, 0.25, 1.0, 511
      'Test 4',     1.575, 0.30, 1.0, 442
      'Test 4',     1.575, 0.50, 1.0, 294
      'Test 4',     1.575, 0.65, 1.0, 242
-     'Circle 2.0', 2.0,   0.50, 1.0, 225};
+     'Circle 2.0', 2.0,   0.50, 1.0, 225
+     'Test 4',     1.575, 0.20, 1.0, 601};
 c = struct('cond', C{g, 1}, 'sg', C{g, 2}, 'mp', C{g, 3}, 'L', C{g, 4}, 'mid', C{g, 5});
 c.T = 2 * pi / c.sg;  c.k = 5;  c.n = 14;  c.stop = 600;
 s = strsplit(strtrim(strrep(fileread(fullfile(repo_root(), 'rerun', [set '.txt'])), sprintf('\r'), '')), sprintf('\n'))';
