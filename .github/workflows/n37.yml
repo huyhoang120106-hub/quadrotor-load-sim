@@ -1,0 +1,53 @@
+name: one formula for the horizon (N37)
+
+# Files: rerun/horizon_ms.m, n37_grid.m, n37_one_flight.m, n37_one_payload.m. Development segments only, taken from the artifacts wind-s40
+# of a run of n10.yml (200 s) and wind-n32 of a run of n32.yml (600 s). Values printed in the logs.
+on:
+  workflow_dispatch:
+    inputs:
+      calls:
+        description: 'JSON list of calls, e.g. ["n37_grid(1,1,2)", "n37_one_flight(''s40'',1,1,8)", "n37_one_payload(1,31)"]'
+        required: true
+      s40_run:
+        description: "run of n10.yml with the artifact wind-s40"
+        required: true
+      long_run:
+        description: "run of n32.yml with the artifact wind-n32"
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        call: ${{ fromJSON(inputs.calls) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        timeout-minutes: 15
+        with:
+          release: R2022b
+          products: Simulink
+          cache: true
+      - uses: actions/download-artifact@v4
+        if: startsWith(matrix.call, 'n37_grid')
+        with:
+          name: wind-s40
+          run-id: ${{ inputs.s40_run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        if: ${{ !startsWith(matrix.call, 'n37_grid') }}
+        with:
+          name: wind-n32
+          path: seg600
+          run-id: ${{ inputs.long_run }}
+          github-token: ${{ github.token }}
+      - uses: matlab-actions/run-command@v2
+        with:
+          command: setup_path; addpath('rerun'); ${{ matrix.call }}
