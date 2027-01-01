@@ -1,0 +1,53 @@
+name: drag of payload and vehicle (N40, N41)
+
+# Files: rerun/n40_drag_ratio.m, n41_wrong_drag.m. Development segments only, taken from the artifacts wind-s40
+# of a run of n10.yml (200 s) and wind-n32 of a run of n32.yml (600 s). Values printed in the logs.
+on:
+  workflow_dispatch:
+    inputs:
+      calls:
+        description: 'JSON list of calls, e.g. ["n40_drag_ratio(''s40'',1,10)", "n41_wrong_drag(1,31)"]'
+        required: true
+      s40_run:
+        description: "run of n10.yml with the artifact wind-s40"
+        required: true
+      long_run:
+        description: "run of n32.yml with the artifact wind-n32"
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        call: ${{ fromJSON(inputs.calls) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        timeout-minutes: 15
+        with:
+          release: R2022b
+          products: Simulink
+          cache: true
+      - uses: actions/download-artifact@v4
+        if: startsWith(matrix.call, 'n40')
+        with:
+          name: wind-s40
+          run-id: ${{ inputs.s40_run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        if: ${{ !startsWith(matrix.call, 'n40') }}
+        with:
+          name: wind-n32
+          path: seg600
+          run-id: ${{ inputs.long_run }}
+          github-token: ${{ github.token }}
+      - uses: matlab-actions/run-command@v2
+        with:
+          command: setup_path; addpath('rerun'); ${{ matrix.call }}
