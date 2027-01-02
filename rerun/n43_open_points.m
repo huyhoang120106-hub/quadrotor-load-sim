@@ -6,6 +6,7 @@ function n43_open_points(part, shard, nsh, only)
 %   n43_open_points('mob', 1, 16)         % shard 1 of 16 of the 83 segments: MOBADC, gains of both observers
 %   n43_open_points('zeta', 1, 10)        % shard 1 of 10 of the 83 segments: damping ratio of the cable, recorded wind
 %   n43_open_points('decay', 1, 16)       % shard 1 of 16 of the 96 cases without noise (decay rate, method of n8_stability)
+%   n43_open_points('row', 1, 10)         % shard 1 of 10 of the 40 circle segments: PA and PAW on three trajectories
 %   n43_open_points('oracle', 1, 16, 1)   % the first segment or case only (test)
 %
 %  Development segments only (rerun/s40.txt, rerun/s40hover.txt). Payload 0.50 kg, cable 1 m, drag ratio 0.5, 200 s unless printed otherwise.
@@ -68,6 +69,15 @@ switch part
             for j = J'
                 c = setup(s.h);  c.cond = j{1};  c.tau = j{3};  c.paw = j{4};  c.x = {'P2ZetaS', j{2}};  c.im = {};
                 show('Z', s, sprintf('%s | zeta %g | pred %d | drag %d', j{:}), c);
+            end
+        end
+    case 'row'
+        for s = pick(S(1:40), shard, nsh, test)
+            for j = {'Test 4', 'Fig8 off-res', 'Square'; 290, 340, 120}
+                for k = [0 1]
+                    c = setup(0);  c.cond = j{1};  c.tau = j{2};  c.paw = k;  c.im = {};
+                    show('R', s, sprintf('%s | pred %d | drag %d', j{:}, k), c);
+                end
             end
         end
     otherwise, error('n43: part.');
