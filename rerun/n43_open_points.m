@@ -4,6 +4,7 @@ function n43_open_points(part, shard, nsh, only)
 %   n43_open_points('oracle', 1, 16)      % shard 1 of 16 of the 83 segments: PAW and PA with the sensor and with the true wind at t + tau_w
 %   n43_open_points('indi', 1, 20)        % shard 1 of 20 of 200 (segment, payload configuration): INDI-DE, reference advanced by 0 to 240 ms
 %   n43_open_points('mob', 1, 16)         % shard 1 of 16 of the 83 segments: MOBADC, gains of both observers
+%   n43_open_points('mob56', 1, 8)        % shard 1 of 8 of the 83 segments: MOBADC, third gain 3906 per unit acceleration
 %   n43_open_points('zeta', 1, 10)        % shard 1 of 10 of the 83 segments: damping ratio of the cable, recorded wind
 %   n43_open_points('decay', 1, 16)       % shard 1 of 16 of the 96 cases without noise (decay rate, method of n8_stability)
 %   n43_open_points('row', 1, 10)         % shard 1 of 10 of the 40 circle segments: PA and PAW on three trajectories
@@ -57,6 +58,14 @@ switch part
                 end
                 show('M', s, sprintf('eso %g | do %g', g, l), c);
             end, end
+        end
+    case 'mob56'                                                % third gain of the position observer as in the attitude observer of the same authors
+        for s = pick(S, shard, nsh, test)
+            for l = [1 3 10]
+                c = setup(s.h);  c.col = 'g_base';  c.x = {'EsoK3', 3906 * 1.121, 'LAxis', l * [0.10 0.08 0.10]};  c.im = {'DoHarm', 1};
+                if s.h, w = sqrt(9.81);  c.im = {'DoWAxis', {w, w, w}}; end
+                show('M', s, sprintf('eso 56 | do %g', l), c);
+            end
         end
     case 'zeta'
         for s = pick(S, shard, nsh, test)
