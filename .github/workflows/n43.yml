@@ -1,4 +1,4 @@
-name: four checks: known wind, INDI with preview, faster observers, cable damping (N43)
+name: known wind, INDI with preview, faster observers, cable damping (N43)
 
 # File: rerun/n43_open_points.m. Development segments only, taken from the artifact wind-s40 of a run of n10.yml. Values printed in the logs.
 on:
